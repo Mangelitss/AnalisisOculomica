@@ -1,0 +1,39 @@
+# Material viejo (no se versiona)
+antiguo/
+
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+
+# Pesos y checkpoints (van como dataset de Kaggle, no en Git)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+checkpoints/
+weights/
+
+# Datos e imágenes generadas (demasiado grandes para Git)
+data/
+cache_*/
+predicciones/
+frangi_resp/
+*.npy
+*.npz
+*.zip
+
+# Salidas de Kaggle descargadas
+results/*.png
+results/metricas_calidad_todas.csv
+
+# Sistema
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Secretos
+.env
+kaggle.json
