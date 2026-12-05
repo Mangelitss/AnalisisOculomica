@@ -1,8 +1,27 @@
 """
-Arteria/vena (y más adelante disco óptico) — Mangel.
+Arteria/vena y disco óptico — Mangel.
 
 Interfaz del grupo:
     predict_av(img_rgb) -> dict(artery, vein)      (+ prob_artery, prob_vein, fov)
+    predict_disc(img_rgb) -> dict(mask, center, radius)   (+ prob, fov, method)
+    disc_zone(center, radius, shape)  -> anillo de la zona B de Knudtson (2r-3r del centro)
+
+DISCO ÓPTICO (notebook 05)
+    U-Net de 1 salida sobre el RGB de preprocess() a 512 px de FOV (el disco es grande: no
+    hace falta 1024). De la máscara se queda la componente conexa más grande y se resume
+    como un círculo: centro = centroide, radio = radio del círculo de igual área.
+    Si la red no da un disco plausible (nada, o un tamaño fuera del rango visto en
+    entrenamiento), se usa el método CLÁSICO: zona más brillante del FOV (+ convergencia de
+    vasos si se pasa vessel_mask) y un círculo de tamaño típico. out['method'] dice cuál se usó.
+
+        from src.av_disc import load_disc_model, predict_disc, disc_zone
+        load_disc_model('/ruta/disc_unet_final.pt')
+        d = predict_disc(img_rgb, vessel_mask=vasos)       # vessel_mask opcional (solo respaldo)
+        zona_b = disc_zone(d['center'], d['radius'], img_rgb.shape)
+
+    Sin load_disc_model(), predict_disc() usa solo el método clásico.
+
+--- Arteria/vena ---
 
 Modelo: U-Net de 3 clases (0 fondo, 1 arteria, 2 vena) con softmax, inicializada con los
 pesos de la U-Net de vasos y ajustada con RITE (notebook 03).
@@ -28,8 +47,10 @@ import cv2
 import numpy as np
 import torch
 
-from src.preprocess import fov_mask
-from src.segmentation import build_model, prepare, to_original, _starts, _gaussian_weight
+from scipy.ndimage import binary_fill_holes
+
+from src.preprocess import crop_resize, fov_mask
+from src.segmentation import VesselSegmenter, build_model, prepare, to_original, _starts, _gaussian_weight
 
 CLASSES = ('fondo', 'arteria', 'vena')
 
@@ -119,4 +140,139 @@ def av_to_rgb(artery, vein, background=None):
     out = np.zeros(artery.shape + (3,), np.uint8) if background is None else background.copy()
     out[artery] = (230, 30, 30)
     out[vein] = (30, 80, 255)
+    return out
+
+
+# ============================================================================
+# Disco óptico
+# ============================================================================
+# Valores de reserva si el checkpoint no trae los medidos en el notebook 05
+# (provisionales: el notebook los mide en las máscaras de entrenamiento y los guarda).
+DEFAULT_DISC_RATIO = 0.12             # diámetro del disco / diámetro del FOV
+DEFAULT_DISC_RANGE = (0.05, 0.30)     # rango aceptado para la salida de la red
+
+
+def fov_diameter(fov):
+    """Diámetro del FOV en píxeles (lado mayor de su caja)."""
+    ys, xs = np.where(fov)
+    return float(max(ys.max() - ys.min(), xs.max() - xs.min()) + 1) if len(ys) else 0.0
+
+
+def fit_disc(mask):
+    """Componente conexa más grande (rellena) -> (mask, (cx, cy), radio) o None si no hay nada.
+    Radio = radio del círculo de igual área (equivalente al diámetro equivalente / 2)."""
+    n, lab, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    if n <= 1:
+        return None
+    m = binary_fill_holes(lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA])))
+    ys, xs = np.nonzero(m)
+    return m, (float(xs.mean()), float(ys.mean())), float(np.sqrt(m.sum() / np.pi))
+
+
+def circle_mask(center, radius, shape):
+    yy, xx = np.ogrid[:shape[0], :shape[1]]
+    return (xx - center[0]) ** 2 + (yy - center[1]) ** 2 <= radius ** 2
+
+
+def _norm(a, region):
+    v = a[region]
+    lo, hi = (float(v.min()), float(v.max())) if v.size else (0.0, 1.0)
+    return (a - lo) / (hi - lo + 1e-8)
+
+
+def disc_classic(img_rgb, vessel_mask=None, size=512, ratio=DEFAULT_DISC_RATIO, w_vessels=0.5):
+    """Método clásico (respaldo): el disco es la zona más brillante y donde convergen los vasos.
+    1) normaliza la imagen como preprocess() (FOV de `size` px);
+    2) brillo = luminancia L*a*b suavizada con una gaussiana del tamaño del disco;
+    3) si hay vessel_mask, densidad de vasos suavizada (los grandes vasos salen del disco);
+    4) centro = máximo de la combinación dentro del FOV; radio = tamaño típico (ratio)."""
+    fov0 = fov_mask(img_rgb)
+    img, fov, (y0, y1, x0, x1), scale = crop_resize(img_rgb, fov0, size)
+    r_px = ratio * max(fov.shape) / 2
+    lum = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)[..., 0].astype(np.float32)
+    lum[~fov] = np.median(lum[fov]) if fov.any() else 0
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (int(r_px) | 1, int(r_px) | 1))
+    inner = cv2.erode(fov.astype(np.uint8), k) > 0                # el centro no puede estar en el borde
+    inner = inner if inner.any() else fov
+    score = _norm(cv2.GaussianBlur(lum, (0, 0), r_px / 2), inner)
+    if vessel_mask is not None:
+        v = cv2.resize(vessel_mask[y0:y1, x0:x1].astype(np.float32), (img.shape[1], img.shape[0]),
+                       interpolation=cv2.INTER_AREA)
+        score = (1 - w_vessels) * score + w_vessels * _norm(cv2.GaussianBlur(v, (0, 0), r_px), inner)
+    score[~inner] = -np.inf
+    cy, cx = np.unravel_index(int(np.argmax(score)), score.shape)
+    center = (x0 + cx / scale, y0 + cy / scale)                   # de vuelta a la imagen original
+    radius = r_px / scale
+    return dict(mask=circle_mask(center, radius, img_rgb.shape) & fov0, center=center, radius=radius,
+                prob=None, fov=fov0, method='clasico')
+
+
+class DiscSegmenter:
+    """U-Net de disco (reutiliza VesselSegmenter: misma inferencia, otra red) + respaldo clásico."""
+
+    def __init__(self, weights, device=None, threshold=None):
+        self.net = VesselSegmenter(weights, device=device, threshold=threshold)
+        cfg = self.net.config
+        assert cfg.get('task') == 'disc', 'Este checkpoint no es de disco óptico (config task != disc)'
+        self.ratio = float(cfg.get('disc_ratio', DEFAULT_DISC_RATIO))
+        self.ratio_range = tuple(cfg.get('disc_ratio_range', DEFAULT_DISC_RANGE))
+
+    def predict(self, img_rgb, vessel_mask=None, fallback=True):
+        out = self.net.predict(img_rgb)
+        fit = fit_disc(out['mask'])
+        D = fov_diameter(out['fov'])
+        ok = fit is not None and D > 0 and self.ratio_range[0] <= 2 * fit[2] / D <= self.ratio_range[1]
+        if ok or not fallback:
+            if fit is None:
+                return dict(mask=out['mask'], center=None, radius=None, prob=out['prob'], fov=out['fov'],
+                            method='unet_vacio')
+            m, c, r = fit
+            return dict(mask=m, center=c, radius=r, prob=out['prob'], fov=out['fov'], method='unet')
+        res = disc_classic(img_rgb, vessel_mask, size=self.net.size, ratio=self.ratio)
+        res['prob'] = out['prob']
+        return res
+
+    __call__ = predict
+
+
+_DEFAULT_DISC = None
+
+
+def load_disc_model(weights, **kwargs):
+    """Carga el modelo de disco por defecto que usará predict_disc()."""
+    global _DEFAULT_DISC
+    _DEFAULT_DISC = DiscSegmenter(weights, **kwargs)
+    return _DEFAULT_DISC
+
+
+def predict_disc(img_rgb, vessel_mask=None, segmenter=None):
+    """Interfaz común: (H, W, 3) uint8 RGB -> dict(mask, center=(x, y), radius, prob, fov, method).
+    Sin modelo cargado usa el método clásico."""
+    seg = segmenter or _DEFAULT_DISC
+    if seg is None:
+        return disc_classic(img_rgb, vessel_mask)
+    return seg.predict(img_rgb, vessel_mask=vessel_mask)
+
+
+def disc_zone(center, radius, shape, inner=2.0, outer=3.0):
+    """Anillo entre inner*r y outer*r del centro del disco (r = radio, DD = 2r).
+    Por defecto 2r-3r = de 0,5 a 1 diámetro de disco desde el BORDE del disco (zona B de Knudtson)."""
+    yy, xx = np.ogrid[:shape[0], :shape[1]]
+    d2 = (xx - center[0]) ** 2 + (yy - center[1]) ** 2
+    return (d2 >= (inner * radius) ** 2) & (d2 <= (outer * radius) ** 2)
+
+
+def disc_overlay(img_rgb, disc, zone=True, thickness=None):
+    """Dibuja el contorno del disco (verde) y, opcionalmente, la zona B (amarillo) sobre la imagen."""
+    out = img_rgb.copy()
+    t = thickness or max(2, img_rgb.shape[0] // 300)
+    if disc.get('center') is None:
+        return out
+    c = tuple(int(round(v)) for v in disc['center'])
+    cs, _ = cv2.findContours(disc['mask'].astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(out, cs, -1, (0, 255, 0), t)
+    if zone:
+        for f in (2, 3):
+            cv2.circle(out, c, int(round(f * disc['radius'])), (255, 220, 0), t)
+    cv2.drawMarker(out, c, (255, 0, 255), cv2.MARKER_CROSS, 6 * t, t)
     return out
