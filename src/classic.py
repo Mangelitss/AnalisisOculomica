@@ -5,7 +5,22 @@ from skimage.morphology import remove_small_objects
 from src.preprocess import fov_mask, crop_to_fov, green_clahe
 
 
-def compute_frangi_response(img_rgb: np.ndarray, fov: np.ndarray | None = None, norm_size: int = 1024, sigmas=range(1, 8)) -> np.ndarray:
+def normalize_response(resp: np.ndarray, fov: np.ndarray, norm="max") -> np.ndarray:
+    """Lleva la respuesta de Frangi a [0, 1].
+    norm='max'  -> divide entre el máximo dentro del FOV (versión original). Un solo punto muy
+                   fuerte (p. ej. el borde del disco) aplasta todos los vasos hacia 0.
+    norm=99.5   -> divide entre ese percentil dentro del FOV y recorta a 1: robusto a esos picos.
+    norm=None   -> respuesta cruda, sin normalizar."""
+    if norm is None or not np.any(fov):
+        return resp.astype(np.float32)
+    ref = float(resp[fov].max()) if norm == "max" else float(np.percentile(resp[fov], float(norm)))
+    return np.clip(resp / ref, 0.0, 1.0).astype(np.float32) if ref > 0 else resp.astype(np.float32)
+
+
+def compute_frangi_response(img_rgb: np.ndarray, fov: np.ndarray | None = None, norm_size: int = 1024, sigmas=range(1, 8),
+                            norm="max") -> np.ndarray:
+    """Respuesta de Frangi al tamaño original. `norm`: ver normalize_response() ('max' por defecto,
+    como antes; un número = percentil dentro del FOV; None = sin normalizar)."""
     h_orig, w_orig = img_rgb.shape[:2]
     fov = fov_mask(img_rgb) if fov is None else fov.astype(bool)
     if not np.any(fov):
@@ -28,10 +43,7 @@ def compute_frangi_response(img_rgb: np.ndarray, fov: np.ndarray | None = None, 
     g_padded = np.where(fov_norm, g_clahe, median_bg).astype(np.float32) / 255.0
 
     resp_norm = frangi(g_padded, sigmas=sigmas, black_ridges=True)
-    resp_norm = np.where(fov_norm, resp_norm, 0.0)
-    max_val = float(resp_norm.max())
-    if max_val > 0:
-        resp_norm = resp_norm / max_val
+    resp_norm = normalize_response(np.where(fov_norm, resp_norm, 0.0), fov_norm, norm)
 
     resp_crop = cv2.resize(resp_norm.astype(np.float32), (w_crop, h_crop), interpolation=cv2.INTER_LINEAR)
     resp_full = np.zeros((h_orig, w_orig), dtype=np.float32)
