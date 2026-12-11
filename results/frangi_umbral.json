@@ -1,0 +1,144 @@
+{
+  "sigmas": [
+    0.5,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0
+  ],
+  "sigmas_name": "0.5-6",
+  "norm": 99.0,
+  "threshold": 0.54,
+  "threshold_low": null,
+  "min_size": 80,
+  "dice_val": 0.4589164383465418,
+  "comparacion_val": [
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "99.0",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.54,
+      "umbral_bajo": null,
+      "dice_val": 0.4589164383,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.7,
+      "umbral": 0.76,
+      "umbral_bajo": 0.532,
+      "dice_val": 0.4588670557,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.3,
+      "umbral": 0.58,
+      "umbral_bajo": 0.174,
+      "dice_val": 0.457789797,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "99.0",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.18,
+      "umbral_bajo": null,
+      "dice_val": 0.4560921949,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.7,
+      "umbral": 0.26,
+      "umbral_bajo": 0.182,
+      "dice_val": 0.4560648463,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.5,
+      "umbral": 0.36,
+      "umbral_bajo": 0.18,
+      "dice_val": 0.4560644923,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "99.5",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.14,
+      "umbral_bajo": null,
+      "dice_val": 0.4537025021,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "99.5",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.52,
+      "umbral_bajo": null,
+      "dice_val": 0.4508718535,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "1-7",
+      "normalizacion": "max",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.03,
+      "umbral_bajo": null,
+      "dice_val": 0.4364709832,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "max",
+      "binarizacion": "global",
+      "ratio_bajo": null,
+      "umbral": 0.5,
+      "umbral_bajo": null,
+      "dice_val": 0.4312575965,
+      "en_extremo": false
+    },
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.5,
+      "umbral": 0.8,
+      "umbral_bajo": 0.4,
+      "dice_val": 0.4285175126,
+      "en_extremo": true
+    },
+    {
+      "sigmas": "0.5-6",
+      "normalizacion": "99.0",
+      "binarizacion": "histeresis",
+      "ratio_bajo": 0.3,
+      "umbral": 0.8,
+      "umbral_bajo": 0.24,
+      "dice_val": 0.3613099146,
+      "en_extremo": true
+    }
+  ]
+}
