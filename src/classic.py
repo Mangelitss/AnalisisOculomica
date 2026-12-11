@@ -1,6 +1,6 @@
 import cv2
 import numpy as np
-from skimage.filters import frangi
+from skimage.filters import apply_hysteresis_threshold, frangi
 from skimage.morphology import remove_small_objects
 from src.preprocess import fov_mask, crop_to_fov, green_clahe
 
@@ -51,10 +51,31 @@ def compute_frangi_response(img_rgb: np.ndarray, fov: np.ndarray | None = None, 
     return np.where(fov, resp_full, 0.0)
 
 
-def frangi_segment(img_rgb: np.ndarray, fov: np.ndarray | None = None, threshold: float = 0.12, min_size: int = 80) -> np.ndarray:
-    fov = fov_mask(img_rgb) if fov is None else fov.astype(bool)
-    resp = compute_frangi_response(img_rgb, fov=fov)
-    mask = (resp >= threshold) & fov
+def binarize_frangi(resp: np.ndarray, fov: np.ndarray, threshold: float, threshold_low: float | None = None,
+                    min_size: int = 80) -> np.ndarray:
+    """Pasa la respuesta normalizada de Frangi a máscara.
+    threshold_low=None -> umbral global: vaso = resp >= threshold (lo de siempre).
+    threshold_low < threshold -> histéresis: los píxeles >= threshold son semillas seguras y los que
+        están entre threshold_low y threshold solo se aceptan si tocan una semilla. Así se siguen los
+        vasos finos (respuesta baja) que salen de un vaso claro, sin aceptar manchas débiles sueltas.
+    Después se quitan objetos de menos de min_size píxeles y se recorta al FOV."""
+    fov = fov.astype(bool)
+    if threshold_low is None or threshold_low >= threshold:
+        mask = resp >= threshold
+    else:
+        mask = apply_hysteresis_threshold(resp, threshold_low, threshold)
+    mask &= fov
     if min_size > 0 and np.any(mask):
-       mask = remove_small_objects(mask, min_size=min_size)
-    return (mask & fov).astype(bool)
+        mask = remove_small_objects(mask, min_size=min_size)
+    return mask.astype(bool)
+
+
+def frangi_segment(img_rgb: np.ndarray, fov: np.ndarray | None = None, threshold: float = 0.18,
+                   threshold_low: float | None = None, min_size: int = 80, sigmas=range(1, 8),
+                   norm=99.0) -> np.ndarray:
+    """Segmentación completa con Frangi. Los valores por defecto son los elegidos en validación con el
+    umbral global (notebook 04: p99, umbral 0,18). Si el notebook 04 elige otra configuración, pásala
+    aquí (la guarda en results/frangi_umbral.json)."""
+    fov = fov_mask(img_rgb) if fov is None else fov.astype(bool)
+    resp = compute_frangi_response(img_rgb, fov=fov, sigmas=sigmas, norm=norm)
+    return binarize_frangi(resp, fov, threshold, threshold_low, min_size)
