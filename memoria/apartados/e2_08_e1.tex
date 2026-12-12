@@ -1,0 +1,84 @@
+% ==============================================================================
+\section{Experimento E1: Frangi frente a U-Net}
+\label{sec:e2_e1}
+% ==============================================================================
+
+E1 compara los dos métodos sobre las mismas 200 imágenes de test de FIVES, con las mismas métricas calculadas por la misma función, dentro del FOV y con todos los parámetros elegidos en validación.
+
+\subsection{Tabla principal}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Métrica} & \textbf{Frangi (v3)} & \textbf{U-Net estándar} & \textbf{Diferencia} \\
+\midrule
+Dice & $0{,}439 \pm 0{,}160$ & $\mathbf{0{,}892 \pm 0{,}099}$ & $+0{,}453$ \\
+IoU & $0{,}294 \pm 0{,}127$ & $\mathbf{0{,}816 \pm 0{,}117}$ & $+0{,}522$ \\
+Sensibilidad & $0{,}410 \pm 0{,}168$ & $\mathbf{0{,}880 \pm 0{,}119}$ & $+0{,}469$ \\
+Especificidad & $0{,}958 \pm 0{,}028$ & $\mathbf{0{,}992 \pm 0{,}005}$ & $+0{,}034$ \\
+Exactitud & $0{,}908 \pm 0{,}024$ & $\mathbf{0{,}983 \pm 0{,}007}$ & $+0{,}075$ \\
+clDice & $0{,}405 \pm 0{,}146$ & $\mathbf{0{,}900 \pm 0{,}101}$ & $+0{,}496$ \\
+\bottomrule
+\end{tabular}
+\caption{Experimento E1 en el test de FIVES (200 imágenes): media $\pm$ desviación típica por imagen.}
+\label{tab:e1}
+\end{table}
+
+\subsection{Contraste estadístico}
+
+Como los dos métodos se evalúan sobre las mismas imágenes y las diferencias por imagen no siguen una distribución normal, se usa la \textbf{prueba de rangos con signo de Wilcoxon pareada por imagen} \cite{wilcoxon1945}:
+\begin{itemize}
+    \item $p < 10^{-10}$ en las seis métricas.
+    \item También dentro de cada enfermedad (50 imágenes por grupo): $p < 10^{-9}$, y en todos los grupos las 50 diferencias tienen el mismo signo.
+    \item \textbf{La U-Net gana en las 200 imágenes, una a una} (Dice).
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Enfermedad} & \textbf{Dice Frangi} & \textbf{Dice U-Net} & \textbf{Diferencia} \\
+\midrule
+DMAE & 0,519 & 0,922 & $+0{,}403$ \\
+Sano & 0,479 & 0,902 & $+0{,}422$ \\
+RD & 0,401 & 0,898 & $+0{,}497$ \\
+Glaucoma & 0,357 & 0,849 & $+0{,}492$ \\
+\bottomrule
+\end{tabular}
+\caption{Dice medio por enfermedad (experimento E2 parcial).}
+\label{tab:e1_enf}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_e1_boxplot.png}
+    \caption{Distribución del Dice y del clDice por imagen en el test de FIVES, por enfermedad y método (generada a partir de \texttt{results/seg\_frangi\_fives.csv} y \texttt{results/seg\_unet\_std\_fives.csv}).}
+    \label{fig:e1_box}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_e1_pareado.png}
+    \caption{Comparación pareada: cada punto es una imagen de test, con su Dice de Frangi (eje horizontal) y de la U-Net (eje vertical). Todos los puntos quedan por encima de la diagonal: la U-Net gana en todas las imágenes de las cuatro enfermedades.}
+    \label{fig:e1_pareado}
+\end{figure}
+
+\subsection{Interpretación}
+
+\begin{itemize}
+    \item \textbf{La mayor ganancia está en sensibilidad ($0{,}41 \rightarrow 0{,}88$) y en clDice ($0{,}41 \rightarrow 0{,}90$).} La U-Net recupera los vasos que Frangi pierde y, sobre todo, los mantiene \textbf{conectados}. Para los biomarcadores esto es clave: un vaso cortado en trozos da tortuosidades y calibres falsos, porque cada trozo se mide como un segmento independiente. Es el argumento que une E1 con E4 dentro de $H_1$.
+    \item \textbf{La ganancia es mayor donde Frangi sufre más} (RD y glaucoma, unas $+0{,}49$) que en DMAE ($+0{,}40$): la U-Net aprende a no confundir lesiones con vasos.
+    \item \textbf{Glaucoma es el peor grupo para los dos métodos.} Las dos imágenes que hunden a ambos (\code{122\_G} y \code{123\_G}: U-Net 0,09, Frangi 0,01--0,02) apuntan a un problema de la imagen, no del método. Es una hipótesis a confirmar con el filtro de calidad (sección~\ref{sec:e2_calidad}). En la Figura~\ref{fig:e1_pareado} se ven en la esquina inferior izquierda del panel de glaucoma.
+    \item \textbf{Estado de $H_1$:} la parte de segmentación está demostrada. La parte de ``la mejora se nota en los biomarcadores'' depende de E4 (ICC de los biomarcadores calculados sobre máscaras manuales y predichas).
+\end{itemize}
+
+\subsection{Lo que falta de E1 y E2}
+
+\begin{itemize}
+    \item \textbf{AutoMorph en el test de FIVES}, como tercer método de referencia. \pendiente{Dice de AutoMorph en FIVES}
+    \item \textbf{U-Net con ResNet34 y clDice} (ablación opcional, sección~\ref{sec:e2_cambios}).
+    \item \textbf{Desglose por calidad de imagen} (E2), que requiere los resultados del filtro de calidad. \pendiente{E2 por calidad}
+\end{itemize}

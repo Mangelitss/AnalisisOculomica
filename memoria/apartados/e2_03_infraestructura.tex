@@ -1,0 +1,107 @@
+% ==============================================================================
+\section{Infraestructura, organización y forma de trabajar}
+\label{sec:e2_infra}
+% ==============================================================================
+
+\subsection{Repositorio y código común}
+
+Todo el código vive en un repositorio de GitHub (\code{AnalisisOculomica}) con la estructura acordada en el plan del grupo. La idea central es que cada bloque se programa una sola vez en \code{src/} con una interfaz fija, y los notebooks solo lo llaman: así la U-Net, Frangi, los biomarcadores o la aplicación usan exactamente las mismas funciones.
+
+\begin{verbatim}
+AnalisisOculomica/
+|-- src/                 modulos comunes (interfaces del grupo)
+|   |-- preprocess.py    FOV, recorte, verde + CLAHE, normalizacion de tamano
+|   |-- quality.py       metricas de calidad y decision is_gradable
+|   |-- datasets.py      cargadores de FIVES, DRIVE, CHASE_DB1, EyePACS; particiones
+|   |-- classic.py       Frangi: respuesta, normalizacion, binarizacion
+|   |-- segmentation.py  U-Net, inferencia por ventanas solapadas, predict_vessels
+|   |-- av_disc.py       arteria/vena (AVSegmenter) y disco optico (DiscSegmenter)
+|   |-- av_refine.py     coherencia arteria/vena por segmentos y grafo
+|   |-- biomarkers.py    biomarcadores de Joel (tortuosidad, densidad, DF, AVR)
+|   |-- pipeline.py      imagen -> mascaras -> 14 biomarcadores
+|   `-- drive_backup.py  copias de checkpoints en Google Drive
+|-- notebooks/           00, 00b, 01, 02, 03, 03b, 04, 05, 07 y calculos (Joel)
+|-- splits/              particiones: FIVES, EyePACS (por paciente), arteria/vena
+|-- results/             resultados en CSV/JSON (formato largo)
+|-- docs/                bitacora tecnica, guia de Drive, explicacion de la U-Net
+|-- .gitignore           pesos (*.pt), caches y predicciones fuera de git
+`-- .gitattributes       finales de linea LF (se edita en Windows y en Kaggle)
+\end{verbatim}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l l X}
+\toprule
+\textbf{Notebook} & \textbf{Bloque del plan} & \textbf{Qué hace} \\
+\midrule
+00 Datos y particiones & Paco & Carga FIVES, EyePACS, DRIVE y CHASE\_DB1; crea \code{split\_fives.csv} y \code{split\_dr\_resized.csv} (por paciente). \\
+00b Filtro de calidad & Paco & Métricas de calidad de todo EyePACS y FIVES, calibración, galerías y sesgo por grado. \\
+01 U-Net estándar & Mangel & Entrenamiento de la U-Net de vasos en FIVES. \\
+02 Inferencia y evaluación & Mangel & Umbral en validación, modelo final y métricas de test. \\
+03 Arteria/vena & Mangel & U-Net de 3 clases con LES-AV y evaluación. \\
+03b Coherencia A/V & Mangel & Posproceso por segmentos y grafo; elección de $\lambda$ y saltos en FIVES. \\
+04 Frangi & Paco & Selección de parámetros en validación y evaluación en test. \\
+05 Disco óptico & Mangel & U-Net de disco con SMDG, respaldo clásico y evaluación. \\
+07 EyePACS & Mangel & Muestra de 1500 imágenes y \textit{pipeline} completo hasta los biomarcadores. \\
+\code{calculos} & Joel & Biomarcadores y ejecución de AutoMorph. \\
+\bottomrule
+\end{tabularx}
+\caption{Notebooks del proyecto. Los números 06, 08 y 09 quedan reservados para la generalización externa, la estadística de EyePACS y el clasificador.}
+\label{tab:notebooks}
+\end{table}
+
+\subsection{Kaggle como entorno de ejecución}
+
+\begin{itemize}
+    \item \textbf{Recursos:} GPU NVIDIA T4 (las sesiones interactivas llegaron a usar dos), un máximo de 12\,h por sesión, 30\,h de GPU por semana y persona, y 20\,GB de disco en \code{/kaggle/working}.
+    \item \textbf{El código como conjunto de datos:} la carpeta \code{src/} (con \code{splits/}) se sube como conjunto de datos privado de Kaggle. Los notebooks localizan \code{src/} buscando en \code{/kaggle/input}, así que el nombre del conjunto no importa y cada miembro puede usar el suyo.
+    \item \textbf{Pesos entre notebooks:} los pesos de la U-Net de vasos se publicaron como conjunto privado (\code{oculomica-pesos-unet}) para usarlos en los notebooks de inferencia, arteria/vena y disco. El notebook 03b usa además como entrada la salida del notebook 03.
+    \item \textbf{Dos modos de ejecución,} con consecuencias distintas (sección~\ref{sec:e2_incidencias}): en una \textit{sesión interactiva} los ficheros solo existen mientras la sesión está viva; en una \textit{versión guardada} (\textit{Save \& Run All}) el notebook se ejecuta en segundo plano y deja los ficheros en la pestaña \textit{Output} de forma permanente. Los entrenamientos y evaluaciones finales se lanzan siempre como versión guardada.
+\end{itemize}
+
+\subsection{Flujo de cambios con \textit{pull requests}}
+
+Cada cambio se desarrolla en una rama y entra en la rama principal mediante un \textit{pull request} (PR), con una descripción de qué cambia, por qué y con qué resultados. Así queda registro de cada decisión. La Tabla~\ref{tab:prs} resume la historia; la cronología completa está en el Anexo~\ref{anx:cronologia}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{c c X}
+\toprule
+\textbf{PR} & \textbf{Fecha} & \textbf{Contenido} \\
+\midrule
+\#1 & 11/12 & Frangi v3: umbral por histéresis y barrido de dos juegos de escalas. \\
+\#2 & 11/12 & Resultados de Frangi y de la U-Net estándar en FIVES (experimento E1). \\
+\#3 & 12/12 & Resultados de la U-Net de arteria/vena en LES-AV. \\
+\#4 & 12/12 & Coherencia arteria/vena por segmentos y grafo (\code{av\_refine.py}, notebook 03b). \\
+\#5 & 12/12 & Bitácora técnica del proyecto. \\
+\#6 & 12/12 & Resultados de la coherencia arteria/vena con el modelo real. \\
+\#7 & 12/12 & Biomarcadores de Joel en \code{src/} y \textit{pipeline} modelos $\rightarrow$ biomarcadores. \\
+\#8 & 12/12 & Emparejamiento de SMDG y FOV vacía en el disco; notebook 07 de EyePACS; guion de trabajo (abierto). \\
+\bottomrule
+\end{tabularx}
+\caption{\textit{Pull requests} del repositorio. Antes del PR \#1 hubo cuatro cambios directos sobre la rama principal (estructura inicial, disco óptico, particiones oficiales y copias en Drive), descritos en el Anexo~\ref{anx:cronologia}.}
+\label{tab:prs}
+\end{table}
+
+\subsection{Normas comunes que se han respetado}
+
+\begin{itemize}
+    \item \textbf{Formato largo} en todos los resultados: \code{imagen, dataset, subconjunto, metodo, metrica, valor}. Permite juntar ficheros de distintos métodos sin transformarlos.
+    \item \textbf{Semilla 42} en particiones, muestreos y entrenamientos.
+    \item \textbf{Métricas siempre dentro del FOV}, porque el fondo negro se acierta trivialmente e inflaría especificidad y exactitud.
+    \item \textbf{El test no se toca para elegir nada:} umbrales, normalizaciones, escalas y regularización se eligen en validación.
+    \item \textbf{Pesos y máscaras grandes fuera de git:} van a conjuntos de datos de Kaggle.
+    \item \textbf{Credenciales solo en los \textit{Secrets} de Kaggle,} nunca en el código ni en el repositorio.
+\end{itemize}
+
+\subsection{Copias de seguridad en Google Drive}
+
+Si una sesión de Kaggle se corta, se pierde todo lo que no se haya guardado. El módulo \code{src/drive\_backup.py} sube \code{last.pt}, \code{best.pt} e \code{history.csv} a una carpeta de Google Drive cada cierto número de épocas y al terminar. Usa OAuth de la propia cuenta con el permiso mínimo \code{drive.file} (la aplicación solo ve lo que ella crea) y lee las credenciales de los \textit{Secrets} de Kaggle. Está diseñado para \textbf{avisar y seguir}: si falta la configuración o falla la subida, el entrenamiento continúa. Junto con los puntos de control reanudables (\code{RESUME\_FROM}) y la escritura atómica de ficheros, permite retomar un entrenamiento interrumpido sin perder nada.
+
+\subsection{Reparto del trabajo}
+
+El reparto es el del plan del grupo: \textbf{Paco} (datos, preprocesado, filtro de calidad y Frangi), \textbf{Mangel} (segmentación de vasos, arteria/vena, disco óptico y EyePACS), \textbf{Joel} (biomarcadores) y \textbf{Jorge} (métricas de validación, ICC, Bland-Altman y herramientas estadísticas); la aplicación web, entre Paco, Joel y Jorge. Que un fichero esté en el repositorio no indica quién lo diseñó: varios módulos se subieron desde una misma cuenta para integrarlos.
+
+\paragraph{Uso de herramientas de asistencia.} Parte de la programación, la depuración y la redacción de la documentación técnica se ha realizado con ayuda de un asistente de programación basado en IA (Claude Code), lo que queda registrado en los mensajes de los \textit{commits}. Todas las decisiones metodológicas, las ejecuciones y la interpretación de los resultados han sido revisadas por el grupo.

@@ -1,0 +1,54 @@
+% ==============================================================================
+\section{Resumen de la Entrega 2}
+\label{sec:e2_resumen}
+% ==============================================================================
+
+\subsection{Qué se ha conseguido}
+
+Entre la Entrega 1 y esta entrega se ha pasado del diseño a un sistema que funciona de principio a fin, desde la retinografía hasta los biomarcadores. Los resultados principales son:
+
+\begin{enumerate}
+    \item \textbf{Código común del grupo} en el repositorio (\code{src/}): preprocesado, filtro de calidad, cargadores de datos, Frangi, U-Net con inferencia por ventanas solapadas, arteria/vena, coherencia arteria/vena, disco óptico, biomarcadores y un \textit{pipeline} completo que une todas las piezas (\code{src/pipeline.py}). Diez notebooks reproducibles (00, 00b, 01, 02, 03, 03b, 04, 05 y 07, más el de cálculos de Joel) y ocho \textit{pull requests} documentados.
+    \item \textbf{Línea base clásica (Frangi) bien ajustada:} tres versiones sucesivas (normalización por percentil, umbral por histéresis y dos juegos de escalas) con todo elegido en validación. En el test de FIVES (200 imágenes) alcanza un Dice de $0{,}439 \pm 0{,}160$.
+    \item \textbf{U-Net estándar de vasos:} Dice de validación $0{,}9239$ (objetivo del Hito 1: $\ge 0{,}85$) y \textbf{Dice de test $0{,}892 \pm 0{,}099$} (objetivo de E1: $\ge 0{,}88$), con clDice de $0{,}900$. No ha hecho falta la U-Net con codificador ResNet34 para cumplir el objetivo.
+    \item \textbf{Experimento E1 completado:} la U-Net supera a Frangi en las seis métricas, en las cuatro enfermedades y en \textbf{las 200 imágenes de test una a una} (Wilcoxon pareado, $p < 10^{-10}$). La mayor ganancia está en sensibilidad ($0{,}41 \rightarrow 0{,}88$) y en conectividad (clDice $0{,}41 \rightarrow 0{,}90$), que es lo que más importa para los biomarcadores.
+    \item \textbf{Arteria/vena con un modelo propio} (no previsto como opción principal en la Entrega 1): U-Net de tres clases que reutiliza los pesos de la U-Net de vasos, entrenada con \textbf{LES-AV}, un conjunto de datos nuevo que hubo que buscar. Exactitud arteria/vena en test de $0{,}898$ ($n = 4$).
+    \item \textbf{Aportación propia de procesado clásico sobre la IA:} un posproceso de \textbf{coherencia arteria/vena} basado en el esqueleto, un grafo de segmentos y regularización con la laplaciana del grafo. Reduce los cambios de clase espurios a lo largo de los vasos un \textbf{74,5\,\%} en FIVES (mejora en 40 de 40 imágenes, $p = 1{,}8 \cdot 10^{-12}$) sin cambiar la exactitud.
+    \item \textbf{Disco óptico:} U-Net de disco con respaldo clásico, preparada para entrenarse con \textbf{SMDG} (unas 3100 máscaras de ORIGA, REFUGE, G1020, PAPILA y otros), otro conjunto de datos nuevo. Se encontraron y corrigieron dos fallos de emparejamiento de datos y uno de división por cero antes del entrenamiento definitivo. En el test (466 imágenes) la U-Net alcanza un Dice mediano de 0,957 y un error de centro del 3,7\,\% del radio.
+    \item \textbf{Biomarcadores de Joel integrados} en \code{src/biomarkers.py} y conectados a los modelos: 14 biomarcadores por imagen (tortuosidad DM y SOAM, densidad, dimensión fractal, calibres, CRAE, CRVE y AVR). Se han verificado con casos sintéticos y se han detectado dos aspectos a revisar (un sesgo de $+1$ píxel en el calibre y una dimensión fractal más baja de lo esperado).
+    \item \textbf{EyePACS preparado:} partición por paciente corregida (la anterior mezclaba 8097 pacientes entre particiones) y notebook 07 que aplica todo el \textit{pipeline} a una muestra de 1500 imágenes (300 por grado, un ojo por paciente), probado en local con datos simulados. \pendiente{ejecución en Kaggle, estadística E6 y clasificador E8}
+\end{enumerate}
+
+\subsection{El sistema implementado}
+
+La Figura~\ref{fig:pipeline_implementado} resume el sistema tal y como está implementado hoy. Respecto al diseño de la Entrega 1 (Figura~\ref{fig:pipeline_sistema}), la estructura de bloques se mantiene, pero cambian los modelos de arteria/vena y disco (propios en lugar de transferidos de RRWNet o AutoMorph), se añade el bloque de coherencia arteria/vena y todo queda unido en una sola función (\code{analyze\_image}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_pipeline_implementado.png}
+    \caption{Sistema implementado en la Entrega 2. En azul, los bloques de preprocesado, calidad y segmentación de vasos; en naranja, arteria/vena y disco óptico (modelos propios); en verde, biomarcadores y análisis. Debajo de cada bloque, el módulo de \texttt{src/} que lo implementa.}
+    \label{fig:pipeline_implementado}
+\end{figure}
+
+\subsection{Estado de las hipótesis}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{c X X}
+\toprule
+\textbf{Hipótesis} & \textbf{Qué se ha demostrado} & \textbf{Qué falta} \\
+\midrule
+$H_1$ & La U-Net segmenta mucho mejor que Frangi (E1): Dice $0{,}892$ frente a $0{,}439$, gana en las 200 imágenes. & Comprobar que la mejora se traslada a los biomarcadores (E4, ICC de Jorge). \\
+$H_2$ & Los biomarcadores ya se calculan con el mismo código sobre máscaras manuales y predichas. & ICC y Bland-Altman (E4). \pendiente{tabla de ICC} \\
+$H_3$ & Muestra de EyePACS definida (un ojo por paciente, 300 por grado) y \textit{pipeline} listo. & Ejecutar el notebook 07 y la estadística E6. \\
+$H_4$ & Diseño del clasificador definido (sección~\ref{sec:e2_eyepacs}). & Entrenar y evaluar (E8) e interpretar (E9). \\
+\bottomrule
+\end{tabularx}
+\caption{Estado de las cuatro hipótesis de trabajo a fecha de esta entrega.}
+\label{tab:e2_hipotesis}
+\end{table}
+
+\subsection{Guía de lectura de la Parte II}
+
+La sección~\ref{sec:e2_cambios} reúne en una sola tabla todos los cambios respecto a la Entrega 1 y su motivo. La sección~\ref{sec:e2_infra} describe la infraestructura de trabajo. La sección~\ref{sec:e2_datos} explica qué datos se han usado finalmente y por qué. Las secciones~\ref{sec:e2_preproc} a~\ref{sec:e2_bio} recorren el sistema bloque a bloque, en el mismo orden que la Figura~\ref{fig:pipeline_implementado}, con diseño, resultados e interpretación. La sección~\ref{sec:e2_eyepacs} cubre la parte clínica (EyePACS, estadística y clasificador). Las secciones~\ref{sec:e2_estado} a~\ref{sec:e2_conclusiones} recogen el estado frente al plan, las decisiones de diseño, las incidencias, la discusión y las conclusiones. Los anexos contienen las tablas completas.

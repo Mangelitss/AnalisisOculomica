@@ -1,0 +1,104 @@
+% ==============================================================================
+\section{Segmentación de vasos con U-Net}
+\label{sec:e2_unet}
+% ==============================================================================
+
+La U-Net estándar \cite{ronneberger2015} es el modelo principal del proyecto (notebooks 01 y 02, \code{src/segmentation.py}, bloque de Mangel). El estudio comparativo sobre FIVES citado en la Entrega 1 \cite{fadugba2024} mostraba que la U-Net estándar rinde casi igual que variantes más complejas, así que era el punto de partida natural.
+
+\subsection{Diseño del entrenamiento}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{2.6cm} X X}
+\toprule
+\textbf{Elemento} & \textbf{Elección} & \textbf{Justificación} \\
+\midrule
+Arquitectura & U-Net con normalización por lotes (BatchNorm), 4 niveles, \textbf{32 filtros base} (32--64--128--256--512) & La U-Net estándar rinde casi igual que variantes más complejas; 32 filtros en vez de 64 para que quepa en la T4 con lotes de 8. \\
+Entrada & Verde + CLAHE (1 canal) de \code{preprocess()}, FOV a 1024\,px & Máximo contraste vaso/fondo; misma escala que el resto del sistema. \\
+Máscara manual & Recortada con el mismo \code{bbox} y reescalada con \code{INTER\_AREA} + umbral 0,5 & Conserva mejor los vasos finos que \code{INTER\_NEAREST}. \\
+Parches & $512 \times 512$ aleatorios con el centro dentro del FOV; 8 por imagen y época & La imagen entera no cabe en la GPU; muchos ejemplos por imagen. \\
+Aumento de datos & Giros horizontales y verticales, rotaciones de 90\textdegree{} y de $\pm 30$\textdegree{}, brillo y contraste $\pm 0{,}2$ (\code{albumentations}) & Solo hay 510 imágenes; los vasos no tienen orientación preferida; el brillo simula retinógrafos distintos. \\
+Pérdida & \textbf{DiceBCE}, calculada en float32 & La BCE da gradientes estables por píxel; el Dice compensa que los vasos sean $\sim$10\,\% de los píxeles. \\
+Optimización & Adam \cite{kingma2015adam}, tasa $10^{-4}$, lotes de 8, hasta 100 épocas, precisión mixta (AMP) \cite{micikevicius2018} & Más rápido y con menos memoria en la T4; el \code{GradScaler} evita que los gradientes pequeños se anulen. \\
+Validación & Rejilla fija de teselas; Dice global dentro del FOV con umbral 0,5 & Comparable entre épocas. \\
+Parada temprana & \textbf{Paciencia 5}; al terminar se recargan los pesos de la mejor época & Se guarda el modelo que mejor generaliza, no el último. \\
+Puntos de control & \code{last.pt} (todo para reanudar) y \code{best.pt}, con escritura atómica; límite de 11,3\,h & Si la sesión se corta, no se pierde nada ni se corrompe el fichero. \\
+Caché & Imágenes preprocesadas guardadas una vez en PNG & No repetir el preprocesado en cada época. \\
+\bottomrule
+\end{tabularx}
+\caption{Diseño del entrenamiento de la U-Net de vasos (notebook 01).}
+\label{tab:unet_diseno}
+\end{table}
+
+La pérdida combina la entropía cruzada binaria y el Dice suave sobre las probabilidades $p_i$ y las etiquetas $g_i$ de los píxeles del lote:
+\begin{equation}
+    \mathcal{L}_{\text{DiceBCE}} = -\frac{1}{N}\sum_{i=1}^{N}\left[g_i \log p_i + (1-g_i)\log(1-p_i)\right] \;+\; \left(1 - \frac{2\sum_i p_i g_i + \varepsilon}{\sum_i p_i + \sum_i g_i + \varepsilon}\right).
+\end{equation}
+El notebook incluye un modo de depuración (16 imágenes de entrenamiento, 4 de validación y 2 épocas) para comprobar todo de principio a fin antes de gastar GPU.
+
+\subsection{Resultado del entrenamiento}
+
+El entrenamiento duró \textbf{13 épocas} (unos 191\,s cada una, unos 43 minutos en total) y se detuvo tras 5 épocas sin superar a la mejor. El \textbf{mejor Dice de validación fue 0,9239, en la época 7} (teselas de 512, umbral 0,5), muy por encima del objetivo del Hito 1 ($\ge 0{,}85$).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_unet_curvas.png}
+    \caption{Curvas de entrenamiento de la U-Net de vasos (\texttt{checkpoints/unet\_std/history.csv}). La pérdida de validación sigue bajando mientras el Dice se estabiliza en torno a 0,92. Tabla completa en el Anexo~\ref{anx:unet_hist}.}
+    \label{fig:unet_curvas}
+\end{figure}
+
+La pérdida de validación siguió bajando hasta el final (de 1,004 a 0,177) mientras el Dice se estancaba en torno a 0,92. La interpretación es que la red sigue afinando la confianza de sus probabilidades, pero la máscara binarizada ya no mejora. Las curvas de entrenamiento y validación bajan juntas: no hay señal de sobreajuste. Con más paciencia la ganancia esperable es pequeña; reanudar desde \code{last.pt} con paciencia 10 es una opción, no una prioridad.
+
+\subsection{Inferencia: \texttt{predict\_vessels}}
+
+\begin{itemize}
+    \item \textbf{Interfaz del grupo:} \code{predict\_vessels(img\_rgb) -> dict(mask, prob, fov)}, al tamaño original y en CPU o GPU. La clase \code{VesselSegmenter} carga el punto de control y lee de su configuración qué entrada usa (verde + CLAHE o RGB), el tamaño y el parche: el modelo se usa exactamente igual que se entrenó.
+    \item \textbf{Ventanas solapadas al 50\,\% con peso gaussiano:} la probabilidad final de cada píxel es la media ponderada de las predicciones de todas las ventanas que lo cubren, con un peso $w(u,v) = \exp\!\left(-\frac{(u-u_0)^2 + (v-v_0)^2}{2s^2}\right)$ que da más importancia al centro de cada ventana. Así desaparece la ``cruz'' que aparece al juntar teselas sin solapamiento, porque en los bordes del parche la red ve menos contexto.
+    \item \code{segment\_folder} guarda máscaras, probabilidades y FOV de una carpeta entera; \code{build\_model} admite también \code{smp\_unet} (codificador ResNet34) para la U-Net mejorada.
+\end{itemize}
+
+\subsection{Umbral en validación y modelo final}
+
+El notebook 02 predice las 90 imágenes de validación y guarda las probabilidades en \code{.npy} float32 (unos 16\,MB por imagen) para barrer el umbral \textbf{sin volver a ejecutar la red}. Se barre de 0,30 a 0,70 en pasos de 0,01 y se elige el máximo Dice medio por imagen: \textbf{umbral 0,49}. El modelo final (\code{unet\_std\_final.pt}) guarda pesos, configuración, umbral y Dice de validación; es el fichero que cargan el resto del grupo y la aplicación con \code{load\_model()}.
+
+\subsection{Resultados}
+
+\textbf{Validación (90 imágenes, imagen completa, umbral 0,49):} Dice 0,912, IoU 0,848, sensibilidad 0,902, especificidad 0,993, clDice 0,919.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Métrica} & \textbf{Media $\pm$ desv.} & \textbf{Mediana} \\
+\midrule
+\textbf{Dice} & $\mathbf{0{,}892 \pm 0{,}099}$ & 0,920 \\
+IoU & $0{,}816 \pm 0{,}117$ & 0,851 \\
+Sensibilidad & $0{,}880 \pm 0{,}119$ & 0,908 \\
+Especificidad & $0{,}992 \pm 0{,}005$ & 0,992 \\
+Exactitud & $0{,}983 \pm 0{,}007$ & 0,985 \\
+\textbf{clDice} & $\mathbf{0{,}900 \pm 0{,}101}$ & 0,929 \\
+\bottomrule
+\end{tabular}
+\hspace{0.6cm}
+\begin{tabular}{l c c}
+\toprule
+\textbf{Enfermedad} & \textbf{Dice} & \textbf{clDice} \\
+\midrule
+DMAE & $0{,}922 \pm 0{,}041$ & 0,927 \\
+Sano & $0{,}902 \pm 0{,}043$ & 0,918 \\
+RD & $0{,}898 \pm 0{,}054$ & 0,904 \\
+Glaucoma & $0{,}849 \pm 0{,}175$ & 0,853 \\
+\bottomrule
+\end{tabular}
+\caption{U-Net estándar en el test de FIVES (200 imágenes, umbral 0,49): global y por enfermedad.}
+\label{tab:unet_test}
+\end{table}
+
+\begin{itemize}
+    \item De validación (0,912) a test (0,892) hay una bajada pequeña y esperable; no hay señal de sobreajuste preocupante.
+    \item \textbf{Solo 6 de las 200 imágenes bajan de un Dice de 0,70}, y 5 son de glaucoma: \code{122\_G} (0,094), \code{123\_G} (0,096), \code{136\_G} (0,614), \code{119\_G} (0,666), \code{113\_G} (0,679) y \code{114\_G} (0,691). Las mejores rondan 0,956 (\code{50\_A}, \code{70\_D}, \code{106\_G}).
+    \item \textbf{Objetivo de E1 (Dice $\ge 0{,}88$): cumplido} con la U-Net estándar, sin necesidad de la variante con ResNet34.
+    \item El notebook 02 genera además mapas de diferencias (blanco acierto, rojo vaso inventado, azul vaso perdido) de las tres peores y las tres mejores imágenes, que sirven para inspeccionar dónde se equivoca el modelo.
+\end{itemize}

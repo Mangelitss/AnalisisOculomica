@@ -1,0 +1,177 @@
+% ==============================================================================
+\section{Coherencia arteria/vena por segmentos y grafo}
+\label{sec:e2_coherencia}
+% ==============================================================================
+
+Esta es una aportación propia que no estaba en la Entrega 1 (\code{src/av\_refine.py}, notebook 03b). Combina conocimiento anatómico con técnicas clásicas de procesado de imagen (esqueletización, análisis de vecindad, grafos y regularización con la laplaciana) por encima de un modelo de IA, sin reentrenarlo.
+
+\subsection{Idea}
+
+La red de arteria/vena decide \textbf{píxel a píxel}, pero un vaso \textbf{no cambia de tipo} a lo largo de su recorrido: solo se \textbf{bifurca} (y sus ramas siguen siendo del mismo tipo) o se \textbf{cruza} con otro vaso. El posproceso impone esa regla trabajando sobre las probabilidades que ya da la red: primero divide el árbol vascular en segmentos, después da una sola clase a cada segmento y, por último, hace que cada segmento se parezca a los que lo continúan.
+
+\subsection{Algoritmo}
+
+\paragraph{Paso 1: segmentos del árbol vascular} (\code{vessel\_graph}).
+\begin{enumerate}
+    \item Esqueleto de la máscara de vasos (\code{skimage.morphology.skeletonize}) \cite{vanderwalt2014skimage}.
+    \item \textbf{Uniones:} píxeles del esqueleto con \textbf{número de cruce} $\ge 3$ \cite{lam1992thinning}. El número de cruce de un píxel es el número de transiciones $0 \rightarrow 1$ al recorrer sus 8 vecinos en círculo:
+    \begin{equation}
+        N_c(p) = \frac{1}{2}\sum_{k=1}^{8} \left| x_{k+1} - x_k \right|, \qquad x_9 = x_1,
+    \end{equation}
+    donde $x_k \in \{0, 1\}$ indica si el vecino $k$ pertenece al esqueleto. Contar vecinos confundiría los escalones diagonales del esqueleto con uniones; el número de cruce no.
+    \item Un cruce de dos vasos gruesos aparece en el esqueleto como \textbf{dos bifurcaciones cercanas} unidas por un tramo corto. Las uniones a menos de un radio de fusión (por defecto, unas 1,2 veces el radio de los vasos gruesos, medido con la transformada de distancia) se fusionan en una sola.
+    \item \textbf{Segmentos:} tramos de esqueleto entre uniones (componentes 8-conexas). Cada píxel de vaso se asigna al segmento cuyo esqueleto le queda más cerca (transformada de distancia con índices).
+\end{enumerate}
+
+\paragraph{Paso 2: voto por segmento} (\code{refine='segment'}). Cada segmento $i$ recibe una puntuación igual al \textbf{log-odds medio} de sus píxeles,
+\begin{equation}
+    s_i = \frac{1}{|P_i|}\sum_{p \in P_i} \operatorname{clip}\!\left(\log\frac{p_{\text{arteria}}(p)}{p_{\text{vena}}(p)},\, -6,\, 6\right),
+\end{equation}
+y su clase es el signo de $s_i$ (positivo = arteria). El recorte a $\pm 6$ evita que un único píxel muy seguro decida el segmento. Los píxeles cuyo esqueleto más cercano es una unión no votan, porque ahí se mezclan arteria y vena.
+
+\paragraph{Paso 3: vecinos en el grafo} (\code{refine='graph'}). Se construye un grafo cuyos nodos son los segmentos. Dos segmentos son vecinos si uno es \textbf{continuación} del otro en una unión. La dirección de cada rama se mide desde su punto de contacto con la unión, a lo largo de unos píxeles de esqueleto, y dos ramas son continuación si forman un ángulo de al menos 140\textdegree:
+\begin{itemize}
+    \item \textbf{Unión de 2 ramas:} es el mismo vaso $\rightarrow$ se unen (peso 1).
+    \item \textbf{Cruce (4 ramas):} se emparejan las ramas \textbf{opuestas} (el vaso sigue recto al cruzar). Así nunca se une una arteria con la vena que la cruza.
+    \item \textbf{Bifurcación en Y} (3 ramas sin ninguna pareja recta): las tres son del mismo vaso $\rightarrow$ se unen todas (peso 0,5).
+    \item \textbf{3 ramas con una pareja recta:} solo se une esa pareja; la tercera puede ser una rama o un vaso que cruza, y no se puede saber.
+\end{itemize}
+A continuación se resuelve el sistema lineal disperso
+\begin{equation}
+    (\mathbf{W} + \lambda \mathbf{L})\,\mathbf{x} = \mathbf{W}\mathbf{s},
+    \label{eq:laplaciana}
+\end{equation}
+donde $\mathbf{s}$ contiene las puntuaciones de los segmentos, $\mathbf{W} = \operatorname{diag}(w_i)$ con $w_i$ el área del segmento dividida por la mediana de áreas, y $\mathbf{L} = \mathbf{D} - \mathbf{A}$ es la \textbf{laplaciana} del grafo (matriz de adyacencia ponderada $\mathbf{A}$ y matriz de grados $\mathbf{D}$). La ecuación~\eqref{eq:laplaciana} es la condición de mínimo de
+\begin{equation}
+    E(\mathbf{x}) = \sum_i w_i\,(x_i - s_i)^2 \;+\; \lambda \sum_{(i,j)} a_{ij}\,(x_i - x_j)^2 ,
+\end{equation}
+es decir, cada segmento se queda cerca de su propia evidencia pero se parece a sus vecinos; es la misma idea que la propagación de etiquetas en grafos \cite{zhou2004consistency}. Un segmento \textbf{corto o dudoso} (poco peso o puntuación cercana a 0) se deja arrastrar por sus vecinos; uno \textbf{largo y seguro}, no. Con $\lambda = 0$ se recupera el voto por segmento. La clase final de cada píxel de vaso es el signo de $x_i$ en su segmento.
+
+\paragraph{Integración.} \code{AVSegmenter.predict(img, vessel\_mask=None, refine=None, lam=1.0)} y \code{predict\_av(..., refine=..., lam=...)}. Con \code{refine=None} el comportamiento es idéntico al de la red sola, así que el posproceso se puede activar o desactivar con un parámetro.
+
+\subsection{Validación sintética}
+
+Antes de usar el modelo real se probó con una escena sintética: una arteria con una bifurcación que \textbf{cruza} una vena con una rama, probabilidades ruidosas y un tramo de vena \textbf{entero} (de un cruce a una bifurcación) mal clasificado a propósito.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c}
+\toprule
+\textbf{Variante} & \textbf{acc A/V} \\
+\midrule
+Píxel a píxel & 0,829 \\
+Voto por segmento & 0,866 \\
+Vecinos, $\lambda = 0{,}3$ & 0,866 \\
+\textbf{Vecinos, $\lambda \ge 1$} & \textbf{0,9999} \\
+\bottomrule
+\end{tabular}
+\caption{Validación sintética de la coherencia arteria/vena.}
+\label{tab:coh_sint}
+\end{table}
+
+El voto por segmento no puede arreglar un tramo que está mal entero; la propagación entre vecinos sí, gracias a los segmentos que lo continúan a ambos lados. En el cruce emparejó arteria con arteria y vena con vena, sin mezclarlas. Se comprobaron también los casos límite (máscara vacía, mancha sin esqueleto, línea recta sin uniones): cada píxel de vaso recibe exactamente una clase. El coste es de unos 2\,s por imagen de $2048 \times 2048$ (unos 900 segmentos).
+
+\subsection{Protocolo de evaluación con el modelo real}
+
+\begin{itemize}
+    \item \textbf{LES-AV, clasificación pura:} \code{acc\_av} sobre los vasos de la máscara manual, para píxel, segmento y vecinos con $\lambda \in \{0{,}3;\ 1;\ 3;\ 10;\ 30\}$. \textbf{$\lambda$ se elige en validación} y se informa en test.
+    \item \textbf{LES-AV, de extremo a extremo:} Dice de arteria y vena con los vasos que detecta la propia red.
+    \item \textbf{FIVES, sin etiquetas de arteria/vena:} \textbf{saltos de clase por cada 1000 píxeles de esqueleto} (cambios de clase entre píxeles vecinos del esqueleto). Mide la coherencia sin necesidad de etiquetas; los cruces reales cuentan igual para todos los métodos. Se calcula sobre 40 imágenes de test (10 por enfermedad).
+\end{itemize}
+
+\subsection{Resultados}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c c}
+\toprule
+\textbf{Variante} & \textbf{acc A/V} & \textbf{Dice art.} & \textbf{Dice vena} & \textbf{Saltos (manual)} & \textbf{Saltos (red)} \\
+\midrule
+Píxel (red sola) & 0,9290 & 0,8318 & 0,8314 & 26,61 & 12,75 \\
+\textbf{Segmento} & \textbf{0,9398} & \textbf{0,8375} & \textbf{0,8349} & 14,72 & 11,26 \\
+Vecinos $\lambda = 0{,}3$ & 0,9335 & 0,8359 & 0,8329 & 14,15 & 10,85 \\
+Vecinos $\lambda = 1$ & 0,9314 & 0,8325 & 0,8302 & 14,09 & 10,90 \\
+Vecinos $\lambda = 3$ & 0,9232 & 0,8296 & 0,8272 & 14,62 & 10,52 \\
+Vecinos $\lambda = 10$ & 0,8962 & 0,8208 & 0,8181 & 14,26 & 10,84 \\
+Vecinos $\lambda = 30$ & 0,8838 & 0,7861 & 0,7862 & 13,73 & 10,08 \\
+\bottomrule
+\end{tabular}
+\caption{Coherencia arteria/vena en la validación de LES-AV (4 imágenes; aquí se elige $\lambda$).}
+\label{tab:coh_val}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_av_lambda.png}
+    \caption{Barrido de variantes en la validación de LES-AV (\texttt{results/av\_refine\_lesav.csv}). Izquierda: exactitud arteria/vena; derecha: saltos de clase. Cuanto mayor es $\lambda$, peor exactitud, mientras que los saltos caen casi del todo con el simple voto por segmento.}
+    \label{fig:av_lambda}
+\end{figure}
+
+El notebook elige $\lambda$ entre las variantes de vecinos y se quedó con $\lambda = 0{,}3$, el extremo inferior del barrido (el propio notebook avisó de que el óptimo cae en el borde). En validación el \textbf{voto por segmento}, que equivale a $\lambda = 0$, supera a todas las variantes de vecinos en \code{acc\_av}, y la tendencia es clara: \textbf{cuanto mayor es $\lambda$, peor \code{acc\_av}}.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c c c c c}
+\toprule
+\textbf{Variante} & \textbf{acc A/V} & \textbf{Dice art.} & \textbf{Dice vena} & \textbf{Sens. art.} & \textbf{Sens. vena} & \textbf{Saltos (man.)} & \textbf{Saltos (red)} \\
+\midrule
+Píxel (red sola) & \textbf{0,8978} & 0,7535 & 0,8094 & 0,8687 & 0,9240 & 31,38 & 16,65 \\
+Segmento & 0,8968 & \textbf{0,7584} & \textbf{0,8103} & 0,8654 & 0,9255 & 14,56 & 11,56 \\
+Vecinos $\lambda = 0{,}3$ (elegida) & 0,8940 & \textbf{0,7584} & \textbf{0,8103} & 0,8596 & 0,9257 & 14,49 & 11,56 \\
+Vecinos $\lambda = 1$ & 0,8953 & 0,7557 & 0,8081 & 0,8640 & 0,9242 & 13,79 & 11,00 \\
+Vecinos $\lambda = 30$ & 0,8653 & 0,7272 & 0,7848 & 0,8657 & 0,8639 & 14,30 & 11,39 \\
+\bottomrule
+\end{tabular}
+\caption{Coherencia arteria/vena en el test de LES-AV (4 imágenes).}
+\label{tab:coh_test}
+\end{table}
+
+Por imagen de test (píxel $\rightarrow$ segmento $\rightarrow$ vecinos $\lambda = 0{,}3$): \code{LES-AV-1} 0,888 $\rightarrow$ 0,895 $\rightarrow$ 0,891; \code{LES-AV-10} 0,878 $\rightarrow$ 0,840 $\rightarrow$ 0,838; \code{LES-AV-17} 0,928 $\rightarrow$ 0,937 $\rightarrow$ 0,922; \code{LES-AV-21} 0,896 $\rightarrow$ 0,915 $\rightarrow$ 0,924. Mejora en 3 de las 4 imágenes, pero \code{LES-AV-10} empeora 4 puntos: cuando la red se equivoca en la mayoría de los píxeles de un segmento, el voto convierte el segmento entero en error. Por eso la media no sube.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Grupo} & \textbf{Píxel} & \textbf{Segmento} & \textbf{Vecinos $\lambda = 0{,}3$} \\
+\midrule
+DMAE & 14,15 & 4,12 & \textbf{3,79} \\
+RD & 13,11 & 3,53 & \textbf{3,14} \\
+Glaucoma & 12,32 & 3,36 & \textbf{3,10} \\
+Sano & 13,18 & 3,78 & \textbf{3,41} \\
+\midrule
+\textbf{Total (media $\pm$ DE)} & $13{,}19 \pm 4{,}63$ & $3{,}70 \pm 0{,}94$ & $\mathbf{3{,}36 \pm 0{,}83}$ \\
+\bottomrule
+\end{tabular}
+\caption{Saltos de clase por cada 1000 píxeles de esqueleto en FIVES (40 imágenes de test, 10 por grupo; \texttt{results/av\_refine\_fives\_saltos.csv}).}
+\label{tab:coh_fives}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figuras/fig_av_saltos.png}
+    \caption{Saltos de clase por grupo de enfermedad en FIVES antes y después del posproceso (media $\pm$ desviación típica).}
+    \label{fig:av_saltos}
+\end{figure}
+
+Contrastes pareados (Wilcoxon, por imagen):
+\begin{itemize}
+    \item Píxel $\rightarrow$ segmento: \textbf{$-72{,}0\,\%$} de saltos; mejora en 40 de 40 imágenes; $p = 1{,}8 \cdot 10^{-12}$.
+    \item Píxel $\rightarrow$ vecinos $\lambda = 0{,}3$: \textbf{$-74{,}5\,\%$}; 40 de 40; $p = 1{,}8 \cdot 10^{-12}$.
+    \item Segmento $\rightarrow$ vecinos $\lambda = 0{,}3$: \textbf{$-9{,}0\,\%$} adicional; 29 de 40; $p = 2{,}3 \cdot 10^{-4}$.
+    \item La fracción de vaso clasificada como arteria no cambia ($0{,}503 \rightarrow 0{,}501 \rightarrow 0{,}500$): el posproceso no inclina la decisión hacia una clase.
+\end{itemize}
+
+\subsection{Interpretación}
+
+\begin{enumerate}
+    \item \textbf{El objetivo se cumple en coherencia.} Los saltos entre arteria y vena bajan alrededor de un 72--75\,\% en FIVES, en todas las imágenes y en todos los grupos de enfermedad, y a menos de la mitad en LES-AV sobre los vasos manuales ($31{,}4 \rightarrow 14{,}5$). Las figuras del notebook muestran vasos de un solo color de principio a fin. Los saltos que quedan incluyen los cruces reales, que cuentan igual para todos los métodos.
+    \item \textbf{La exactitud píxel a píxel no mejora de forma apreciable.} En test, \code{acc\_av} se mantiene entre 0,894 y 0,898 y el Dice de arteria sube muy poco ($0{,}7535 \rightarrow 0{,}7584$). Con 4 imágenes, diferencias de milésimas no son significativas. En validación el voto por segmento sí sube 1,1 puntos ($0{,}929 \rightarrow 0{,}940$).
+    \item \textbf{Casi toda la ganancia la da el voto por segmento.} Los vecinos añaden un 9\,\% más de reducción de saltos en FIVES, estadísticamente significativo, pero a partir de $\lambda \approx 3$ empiezan a propagar errores: una arteria y una vena unidas por error en el grafo terminan del mismo color, y en LES-AV \code{acc\_av} cae hasta 0,865 con $\lambda = 30$. Con imágenes reales conviene un $\lambda$ pequeño (0,3--1), al contrario que en el caso sintético, donde el error era un tramo entero rodeado de vecinos correctos, un caso más favorable.
+    \item \textbf{Decisión para el \textit{pipeline}:} \code{refine='graph'} con $\lambda = 0{,}3$ (o \code{refine='segment'}, prácticamente equivalente) para los biomarcadores que dependen de la identidad del vaso (CRAE, CRVE y AVR). Para el AVR importa más que cada vaso tenga un único tipo que ganar unas décimas de exactitud.
+    \item \textbf{Limitaciones:} $n = 4 + 4$ en LES-AV; los saltos de FIVES miden coherencia, no corrección (un vaso entero mal clasificado tiene 0 saltos); y como LES-AV viene a 512\,px, su esqueleto es corto y los saltos por cada 1000\,px salen más altos que en FIVES. Como el $\lambda$ elegido quedó en el borde del barrido, un siguiente paso sería explorar valores menores que 0,3.
+\end{enumerate}

@@ -1,0 +1,137 @@
+% ==============================================================================
+\section{Datos utilizados finalmente y particiones}
+\label{sec:e2_datos}
+% ==============================================================================
+
+Esta sección describe los conjuntos de datos que se han usado de verdad, cómo se han partido y qué cuidados se han tenido. La justificación de los que se descartaron y de los que se añadieron está en la sección~\ref{sec:cambios_datos}.
+
+\subsection{Cargadores comunes (\texttt{src/datasets.py})}
+
+Cada conjunto organiza sus carpetas de una forma distinta. Para que el resto del código no dependa de ello, cada cargador devuelve registros con las mismas claves: \code{imagen}, \code{fichero}, \code{ruta\_img}, \code{ruta\_mask}, \code{ruta\_mask2} (segundo observador), \code{ruta\_fov}, \code{dataset}, \code{subconjunto}, \code{paciente}, \code{enfermedad} y \code{grado\_rd}. Hay cargadores para FIVES, DRIVE, CHASE\_DB1 y EyePACS, y funciones para crear las particiones (\code{split\_fives}, \code{split\_by\_patient}). Los notebooks de arteria/vena y disco incluyen además buscadores que localizan solos las carpetas de LES-AV, RITE, RAV y de los conjuntos de disco dentro de \code{/kaggle/input}.
+
+\subsection{FIVES: entrenamiento y evaluación de la segmentación}
+
+FIVES \cite{jin2022fives} sigue siendo el conjunto principal: 800 imágenes de $2048 \times 2048$ píxeles con máscara de vasos manual y enfermedad (A = DMAE, D = RD, G = glaucoma, N = sano, según la letra del nombre de fichero). La partición (\code{splits/split\_fives.csv}) es:
+\begin{itemize}
+    \item \textbf{Test:} las 200 imágenes de la partición oficial (50 por enfermedad). No se usan hasta la evaluación final.
+    \item \textbf{Validación:} el 15\,\% del entrenamiento oficial, 90 imágenes, estratificado por enfermedad con semilla 42.
+    \item \textbf{Entrenamiento:} las 510 restantes.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Partición} & \textbf{DMAE} & \textbf{RD} & \textbf{Glaucoma} & \textbf{Sano} \\
+\midrule
+Entrenamiento (510) & 127 & 128 & 127 & 128 \\
+Validación (90) & 23 & 22 & 23 & 22 \\
+Test oficial (200) & 50 & 50 & 50 & 50 \\
+\bottomrule
+\end{tabular}
+\caption{Partición de FIVES por enfermedad (\texttt{splits/split\_fives.csv}).}
+\label{tab:split_fives}
+\end{table}
+
+\paragraph{Sobre la agrupación por paciente.} La Entrega 1 indicaba que la validación respetaría la agrupación por paciente. En la copia de FIVES utilizada, los nombres de fichero (\code{1\_A.png}, \code{100\_D.png}, \dots) no identifican al paciente, así que la validación se separa por imagen. Siguiendo lo acordado en el plan del grupo para este caso, se mantiene íntegra la partición oficial de test, que es la que se usa para todas las conclusiones, y se deja constancia aquí. El efecto posible es que una imagen de validación sea del mismo paciente que otra de entrenamiento, lo que haría la validación algo optimista; no afecta al test.
+
+\subsection{EyePACS: análisis clínico}
+
+Se usa la versión \textit{Diabetic Retinopathy (resized)} de Kaggle: $35.126$ retinografías de $17.563$ pacientes (los dos ojos de cada uno, \code{10\_left} y \code{10\_right}), con el grado de RD de 0 a 4 y sin máscaras de vasos. La distribución está muy desequilibrada:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{c l r r}
+\toprule
+\textbf{Grado} & \textbf{Significado} & \textbf{Imágenes} & \textbf{\%} \\
+\midrule
+0 & Sin retinopatía & 25.810 & 73,5 \\
+1 & RD no proliferativa leve & 2.443 & 7,0 \\
+2 & RD no proliferativa moderada & 5.292 & 15,1 \\
+3 & RD no proliferativa severa & 873 & 2,5 \\
+4 & RD proliferativa & 708 & 2,0 \\
+\midrule
+ & \textbf{Total} & \textbf{35.126} & 100 \\
+\bottomrule
+\end{tabular}
+\caption{Distribución de grados de RD en la versión de EyePACS utilizada.}
+\label{tab:eyepacs_grados}
+\end{table}
+
+\paragraph{Partición por paciente (\texttt{splits/split\_dr\_resized.csv}).} Los dos ojos de una persona se parecen mucho (mismo fondo de ojo, misma cámara y casi siempre un grado parecido). Si un ojo está en entrenamiento y el otro en test, un clasificador puede ``reconocer'' al paciente y su resultado en test sale inflado. La partición que había antes en el grupo tenía \textbf{8097 pacientes} con los ojos repartidos entre particiones. Se rehízo como 70/15/15 \textbf{por paciente}, estratificando por el \textbf{grado máximo del paciente} para conservar la proporción de grados en cada parte; un \code{assert} comprueba que ningún paciente aparece en dos particiones.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l r r r r r r r}
+\toprule
+\textbf{Partición} & \textbf{Pacientes} & \textbf{Imágenes} & \textbf{G0} & \textbf{G1} & \textbf{G2} & \textbf{G3} & \textbf{G4} \\
+\midrule
+Entrenamiento & 12.294 & 24.588 & 18.070 & 1.708 & 3.704 & 611 & 495 \\
+Validación & 2.634 & 5.268 & 3.865 & 367 & 798 & 133 & 105 \\
+Test & 2.635 & 5.270 & 3.875 & 368 & 790 & 129 & 108 \\
+\bottomrule
+\end{tabular}
+\caption{Partición de EyePACS por paciente, con el número de imágenes de cada grado.}
+\label{tab:split_eyepacs}
+\end{table}
+
+\paragraph{Muestra para el análisis clínico.} Para la estadística por grado (E6) y el clasificador (E8) se usa una muestra equilibrada (notebook 07, sección~\ref{sec:e2_eyepacs}): primero se elige \textbf{un ojo por paciente} al azar (semilla 42) y después \textbf{300 imágenes por grado} que pasen el filtro de calidad. La muestra se guarda en \code{splits/muestra\_eyepacs.csv} para que AutoMorph procese exactamente las mismas imágenes.
+
+\paragraph{Las máscaras de EyePACS no son reales.} En EyePACS no hay anotaciones de vasos: las máscaras son predicciones de nuestros modelos. Se dirá siempre y se revisará a ojo una muestra de 50 máscaras de distintos grados (el notebook 07 genera las figuras y una plantilla para anotar la revisión).
+
+\subsection{LES-AV: arteria/vena}
+
+LES-AV \cite{orlando2018lesav} contiene 22 retinografías centradas en el disco óptico con anotaciones de arterias y venas. En SMDG \cite{kiefer2023smdg} viene redimensionado a $512 \times 512$ y organizado en tres carpetas con el mismo nombre de fichero: \code{full-fundus/} (la imagen), \code{vessel-artery/} y \code{vessel-vein/} (una máscara binaria cada una). Un píxel marcado en las dos máscaras es un cruce.
+
+\begin{itemize}
+    \item \textbf{Partición} (\code{splits/split\_av.csv}): sin partición oficial, se reparte 70/15/15 por imagen con semilla 42, es decir, \textbf{14 de entrenamiento, 4 de validación y 4 de test} (test: \code{LES-AV-1}, \code{-10}, \code{-17} y \code{-21}).
+    \item \textbf{Limitación:} con 4 imágenes de test las métricas son orientativas y no permiten contrastes con significación estadística. Por eso la evaluación de la coherencia arteria/vena se completa con 40 imágenes de FIVES (sección~\ref{sec:e2_coherencia}).
+    \item \textbf{Resolución:} al venir a 512\,px, el preprocesado lo amplía al doble para llevar el FOV a 1024\,px, y sus vasos llegan más gruesos y borrosos que los de FIVES.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{figuras/av_etiqueta_lesav.png}
+    \caption{Imagen \texttt{LES-AV-1} de SMDG y su etiqueta convertida (salida del notebook 03 en Kaggle): arterias en rojo, venas en azul y cruces en verde (se ignoran en la pérdida y en las métricas).}
+    \label{fig:lesav_etiqueta}
+\end{figure}
+
+\subsection{SMDG: disco óptico}
+
+La carpeta \code{optic-disc/} de SMDG contiene unas 3100 máscaras de disco de conjuntos públicos de glaucoma (ORIGA \cite{zhang2010origa}, REFUGE \cite{orlando2020refuge}, G1020 \cite{bajwa2020g1020}, PAPILA \cite{kovalyk2022papila}, Drishti-GS \cite{sivaswamy2014drishti} y otros), con la imagen en \code{full-fundus/} y todo a 512\,px. Los ficheros se llaman con el conjunto de origen como prefijo (\code{ORIGA-1.png}, \code{REFUGE1-TRAIN-12.png}), y de ese prefijo se obtiene la \textbf{fuente} de cada imagen.
+
+\begin{itemize}
+    \item \textbf{Partición:} 70/15/15 por imagen, \textbf{estratificada por fuente}, para que todos los conjuntos estén representados en entrenamiento, validación y test, y para poder dar los resultados por fuente.
+    \item \textbf{Aviso:} estos conjuntos no siempre identifican al paciente, y algunos (PAPILA, por ejemplo) incluyen los dos ojos de la misma persona, que podrían caer en particiones distintas. Para localizar el disco, una estructura anatómica muy marcada, el efecto esperable es pequeño, pero se declara como limitación.
+    \item \textbf{Carpetas que no son fotos:} SMDG incluye también máscaras de copa óptica (\code{optic-cup/}), de vasos y de OCT. El emparejamiento tuvo que excluirlas explícitamente (sección~\ref{sec:e2_disco}).
+\end{itemize}
+
+\subsection{DRIVE y CHASE\_DB1: test externo}
+
+DRIVE \cite{staal2004} (40 imágenes, $565 \times 584$) y CHASE\_DB1 \cite{fraz2012} (28 imágenes, $999 \times 960$) se cargan con sus máscaras de primer y segundo observador (y el FOV oficial en DRIVE). Gracias a la normalización por el diámetro del FOV, sus vasos llegan a la red con el mismo grosor en píxeles que los de FIVES, lo que permite aplicar el modelo sin reentrenar. \pendiente{evaluación de generalización E3}
+
+\subsection{Resumen actualizado}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l c l X}
+\toprule
+\textbf{Conjunto} & \textbf{Imágenes} & \textbf{Anotación} & \textbf{Uso real en la Entrega 2} \\
+\midrule
+FIVES & 800 & Vasos, enfermedad & Entrenar y evaluar la U-Net y Frangi (E1, E2); prueba de coherencia A/V; prueba de biomarcadores. \\
+EyePACS (resized) & 35.126 & Grado de RD & Partición por paciente; muestra de 1500 para E6 a E8. \\
+LES-AV (SMDG) & 22 & Arteria y vena & Entrenar y evaluar la U-Net de arteria/vena; elegir $\lambda$ de la coherencia. \\
+SMDG (disco) & $\approx 3100$ & Disco (y copa) & Entrenar y evaluar la U-Net de disco. \\
+DRIVE, CHASE\_DB1 & 40 y 28 & Vasos (2 observadores) & Test externo E3 (pendiente). \\
+RITE, RAV & 40 y 206 & Arteria y vena & Admitidos por el código; no usados. \\
+Retina Blood Vessel & 100 & Vasos & No usado. \\
+Retina Image Dataset, copias de DRIVE & --- & --- & Descartados (como en la Entrega 1). \\
+\bottomrule
+\end{tabularx}
+\caption{Conjuntos de datos y su uso real en esta entrega.}
+\label{tab:datos_resumen_e2}
+\end{table}

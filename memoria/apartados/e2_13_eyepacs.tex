@@ -1,0 +1,65 @@
+% ==============================================================================
+\section{Aplicación clínica: EyePACS, estadística y clasificador}
+\label{sec:e2_eyepacs}
+% ==============================================================================
+
+Esta parte responde a las hipótesis clínicas ($H_3$ y $H_4$). El código del primer paso (notebook 07) está terminado y probado; la ejecución sobre EyePACS, la estadística y el clasificador están pendientes. Se describe el diseño con detalle para que quede fijado \textbf{antes} de ver los resultados, como exige el plan.
+
+\subsection{Notebook 07: EyePACS con nuestros modelos (M7)}
+
+\paragraph{Muestra.}
+\begin{enumerate}
+    \item \textbf{Un ojo por paciente} antes de muestrear (al azar, semilla 42): los dos ojos de una persona no son independientes y contarían doble en la estadística y en el clasificador.
+    \item Dentro de cada grado se barajan los pacientes (semilla 42) y se recorren hasta reunir \textbf{300 imágenes que pasen el filtro de calidad}. Se guardan las revisadas con sus métricas y los motivos de descarte, para comprobar si el filtro descarta más en unos grados que en otros (punto 6 del análisis M8).
+    \item Si existe la partición por paciente, se anota a qué partición pertenece cada paciente, para que el clasificador respete la separación.
+    \item La muestra se guarda en \code{splits/muestra\_eyepacs.csv}: AutoMorph debe procesar exactamente las mismas imágenes (E7).
+\end{enumerate}
+
+\paragraph{Procesado.} Cada imagen pasa por \code{analyze\_image}: U-Net de vasos $\rightarrow$ arteria/vena con coherencia ($\lambda = 0{,}3$) $\rightarrow$ disco $\rightarrow$ 14 biomarcadores. Opcionalmente se calculan también los biomarcadores con la máscara de Frangi, como segundo método. Salidas:
+\begin{itemize}
+    \item \code{results/biomarcadores\_eyepacs.csv}: formato largo, un valor por imagen, método y biomarcador.
+    \item \code{results/pipeline\_eyepacs\_info.csv}: una fila por imagen con grado, paciente, método del disco, centro y diámetro del disco, escala, tiempo y errores.
+    \item Máscaras a 1024\,px en una imagen de etiquetas por bits (bit 0 vaso, bit 1 arteria, bit 2 vena, bit 3 disco), empaquetadas en un zip: ocupan poco y no pierden información.
+    \item Galería de 50 imágenes (10 por grado) con arterias, venas y disco superpuestos, y una plantilla para anotar si cada máscara es correcta, como pide el plan (``revisar a ojo unas 50 máscaras''). Los ejemplos buenos y malos se incorporarán a esta memoria.
+    \item Un primer vistazo descriptivo: medianas por grado, diagramas de caja y Kruskal-Wallis y Spearman sin corregir (la estadística definitiva va en el notebook 08).
+\end{itemize}
+
+\paragraph{Robustez.} Los resultados se escriben cada 250 imágenes y, si se corta la sesión, al volver a ejecutar se saltan las imágenes ya procesadas. Los errores de una imagen se registran sin detener el proceso.
+
+\paragraph{Prueba local.} El notebook completo se ejecutó en local (CPU) con un EyePACS simulado (60 retinografías sintéticas de 30 pacientes) y los pesos reales de vasos y arteria/vena, sin errores, generando todos los ficheros de salida. Esa prueba solo verifica que el código funciona; los valores obtenidos con imágenes sintéticas no tienen significado clínico. Los tiempos esperados en GPU son de 1--2\,s por imagen (40--60 minutos para 1500 imágenes).
+
+\pendiente{ejecución en Kaggle: imágenes por grado, porcentaje de descarte por calidad y por grado, uso del respaldo clásico del disco, revisión de las 50 máscaras y figuras}
+
+\subsection{AutoMorph como referencia (M6 y E7)}
+
+El notebook \code{calculos} de Joel clona AutoMorph \cite{zhou2022automorph}, instala sus dependencias, genera el fichero de resolución que necesita y ejecuta sus módulos de preprocesado, calidad y segmentación (\code{run.sh --no\_feature}), y después aplica \code{biomarkers.py} a sus máscaras. Se probó con un número pequeño de imágenes. El siguiente paso es lanzarlo por lotes sobre \code{muestra\_eyepacs.csv} para el experimento E7: acuerdo entre nuestra U-Net y AutoMorph en EyePACS (Dice entre máscaras e ICC entre biomarcadores), que mide cuánto generaliza nuestra U-Net entrenada en FIVES a otro dominio.
+
+\pendiente{resultados de E7}
+
+\subsection{Estadística por grado de RD (M8, E6)}
+
+Diseño, con las funciones de Jorge (\code{stats\_utils.py}):
+\begin{enumerate}
+    \item Un ojo por paciente (garantizado por la muestra).
+    \item Solo los biomarcadores validados en E4 (ICC $\ge 0{,}75$).
+    \item \textbf{Kruskal-Wallis} \cite{kruskal1952} por biomarcador entre los cinco grados, con corrección de \textbf{Holm} \cite{holm1979} entre biomarcadores.
+    \item \textbf{Post-hoc de Dunn} \cite{dunn1964} con corrección de Holm, para saber qué grados difieren.
+    \item \textbf{Spearman} entre biomarcador y grado, para la tendencia.
+    \item \textbf{Tamaño del efecto} $\varepsilon^2 = H / \left((n^2 - 1)/(n + 1)\right)$: con 1500 imágenes un $p$ pequeño puede corresponder a una diferencia minúscula.
+    \item \textbf{Control de calidad:} comprobar si las métricas de calidad cambian con el grado; si cambian, un biomarcador podría reflejar la calidad de la imagen y no la enfermedad.
+\end{enumerate}
+Criterio de éxito fijado de antemano: $p < 0{,}05$ corregido en al menos un biomarcador.
+
+\pendiente{tabla de E6 (H, $p$ corregido, $\varepsilon^2$, $\rho$ de Spearman) y diagramas de caja por grado}
+
+\subsection{Clasificador del grado de RD (M9, E8 y E9)}
+
+\begin{enumerate}
+    \item \textbf{Partición 70/30 por paciente} (semilla 42), coherente con la partición por paciente de la sección~\ref{sec:e2_datos}.
+    \item \textbf{Tres modelos:} (a) una CNN con la imagen, que puede entrenarse con muchas más imágenes de EyePACS excluyendo a los pacientes de test; (b) regresión logística o bosque aleatorio solo con los biomarcadores validados; (c) la combinación de ambos.
+    \item \textbf{Métricas:} kappa ponderado cuadrático (5 grados) y AUC para RD referible (grado $\ge 2$), con intervalos de confianza al 95\,\% por \textit{bootstrap}.
+    \item \textbf{Interpretabilidad (E9):} Grad-CAM \cite{selvaraju2017gradcam} superpuesto a la máscara de vasos, para ver si la CNN mira los vasos o las lesiones, e importancia de los biomarcadores por permutación (con Joel).
+\end{enumerate}
+Criterio de éxito: el clasificador de biomarcadores, mejor que el azar (AUC $> 0{,}5$). Según el plan, es lo primero que se recorta si falta tiempo.
+
+\pendiente{resultados de E8 y E9}

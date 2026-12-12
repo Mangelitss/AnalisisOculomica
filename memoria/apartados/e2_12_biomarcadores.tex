@@ -1,0 +1,98 @@
+% ==============================================================================
+\section{Biomarcadores e integración del \textit{pipeline}}
+\label{sec:e2_bio}
+% ==============================================================================
+
+Los biomarcadores son el bloque de Joel. Su código, desarrollado en el notebook \code{calculos} sobre las salidas de AutoMorph, se ha trasladado sin cambios a \code{src/biomarkers.py} para que todo el grupo lo use con la misma interfaz, y se ha conectado a nuestros modelos mediante \code{src/pipeline.py}.
+
+\subsection{Implementación}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{4.1cm} X}
+\toprule
+\textbf{Función} & \textbf{Qué hace} \\
+\midrule
+\code{clean\_and\_skeletonize} & Rellena agujeros internos de menos de 16\,px, esqueletiza y elimina espolones (ramas terminales de menos de 8\,px) en hasta tres pasadas, volviendo a esqueletizar tras cada una. \\
+\code{extract\_segments} & Convierte el esqueleto en un grafo con \code{skan} \cite{nunez2018skan} (un píxel con 1 vecino es un extremo, con 2 es parte de un segmento y con 3 o más es una bifurcación) y conserva los segmentos de al menos 10\,px. \\
+\code{compute\_dm} & Tortuosidad DM de un segmento: longitud del arco dividida por la longitud de la cuerda (1 para un vaso recto). \\
+\code{compute\_soam} & SOAM: suaviza la trayectoria con una media móvil de 5 puntos, suma los ángulos entre vectores tangentes consecutivos y divide por la longitud del arco (radianes por píxel). \\
+\code{fractal\_dimension\_boxcount} & Dimensión fractal por conteo de cajas sobre el esqueleto dentro del FOV: recorta a la caja que contiene el esqueleto, cuenta las cajas ocupadas para tamaños $2^1, 2^2, \dots$ y ajusta una recta en escala log-log; la dimensión es menos la pendiente. \\
+\code{vessel\_biomarkers} & DM (media, mediana y media ponderada por longitud), SOAM medio, densidad (píxeles de vaso / píxeles del FOV), dimensión fractal y número de segmentos. \\
+\code{vessel\_widths} & Calibre de cada segmento: mediana, a lo largo de su esqueleto, de $2 \times$ la transformada de distancia euclídea. \\
+\code{\_zone\_b\_calibres} & Segmentos que pasan por la zona B (de $1$ a $1{,}5$ diámetros de disco desde el centro, equivalente a $2r$--$3r$) y su calibre en esa zona; se quedan los 6 más gruesos. \\
+\code{\_knudtson\_iterative} & Fórmulas revisadas de Knudtson \cite{knudtson2003}: empareja el más grueso con el más fino, combina con factor 0,88 (arterias) o 0,95 (venas) y repite hasta un único valor. \\
+\code{avr} & CRAE, CRVE, AVR $=$ CRAE/CRVE y número de arterias y venas usadas. \\
+\bottomrule
+\end{tabularx}
+\caption{Funciones de \texttt{src/biomarkers.py} (código de Joel).}
+\label{tab:bio_funciones}
+\end{table}
+
+En total se obtienen \textbf{14 biomarcadores por imagen}: \code{dm\_mean}, \code{dm\_median}, \code{dm\_wmean}, \code{soam\_mean}, \code{density}, \code{fractal\_dim}, \code{n\_segments}, \code{width\_mean}, \code{width\_median}, \code{crae}, \code{crve}, \code{avr}, \code{n\_arteries} y \code{n\_veins}.
+
+\subsection{Normalización de escala}
+
+Las medidas en píxeles (SOAM, calibres, la longitud mínima de segmento de 10\,px o la longitud de los espolones) dependen de la resolución: el mismo vaso mide el doble de píxeles en FIVES (2048\,px) que en EyePACS. Por eso el \textit{pipeline} calcula todos los biomarcadores sobre la imagen \textbf{normalizada} (FOV de 1024\,px, igual que en el entrenamiento de los modelos). Así son comparables entre conjuntos y entre imágenes de distinto tamaño dentro de EyePACS. El AVR es adimensional y no depende de la escala, pero CRAE, CRVE y los calibres sí.
+
+\subsection{El \textit{pipeline} integrado (\texttt{src/pipeline.py})}
+
+\begin{verbatim}
+from src.pipeline import load_models, analyze_image, to_long
+load_models(vessel='unet_std/best.pt', av='av_unet/best.pt', disc='disc_unet_final.pt')
+r = analyze_image(img_rgb)      # (H, W, 3) uint8 RGB, cualquier tamano
+r['metrics']                    # 14 biomarcadores + metodo del disco
+filas = to_long(r['metrics'], imagen='10_left', dataset='EyePACS',
+                subconjunto='grado_0', metodo='unet_std')
+\end{verbatim}
+
+\begin{enumerate}
+    \item \textbf{Normalización:} recorte al FOV y reescalado a 1024\,px (\code{normalize}); si se pasa una máscara de vasos externa, se lleva a la misma escala con vecino más próximo.
+    \item \textbf{Vasos:} U-Net de vasos, o la máscara que se le pase (manual, de Frangi o de AutoMorph). Esto permite medir los biomarcadores de \textbf{cualquier método con exactamente el mismo código}, que es lo que necesita E4.
+    \item \textbf{Arteria/vena solo sobre los vasos del paso anterior}, con coherencia por grafo ($\lambda = 0{,}3$): así los calibres del AVR salen de la misma máscara que el resto de biomarcadores.
+    \item \textbf{Disco óptico:} U-Net de disco o, si no hay modelo o la predicción no es plausible, el método clásico.
+    \item \textbf{Biomarcadores} con el código de Joel; salida en el formato largo común.
+\end{enumerate}
+Sin modelo de arteria/vena se calculan igualmente los biomarcadores de vasos y el AVR queda como valor ausente. En una prueba de principio a fin en CPU con los pesos reales (vasos y arteria/vena) sobre una retinografía sintética, el \textit{pipeline} completo tardó 5,7\,s por imagen.
+
+\subsection{Verificación con casos sintéticos}
+
+Antes de aplicarlo a datos reales se comprobó el código con figuras de resultado conocido:
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Biomarcador} & \textbf{Caso de prueba} & \textbf{Resultado} \\
+\midrule
+DM & Línea recta / sinusoide & 1,000 / 1,106 (correcto: recta $= 1$, curva $> 1$) \\
+SOAM & Línea recta / sinusoide & 0 / 0,0218 (correcto) \\
+Knudtson & Dos vasos de 10\,px, factor 0,88 & 12,445 $= 0{,}88\sqrt{10^2 + 10^2}$ (exacto) \\
+Dimensión fractal & Plano relleno / línea & 2,0 (correcto) / valor ausente (la línea recortada a su caja no permite el ajuste) \\
+Calibre & Líneas de grosor real conocido & $2 \times$ EDT sobreestima el grosor real en exactamente \textbf{1 píxel} \\
+AVR & Arterias y venas sintéticas & 0,666 en lugar del valor correcto 0,636, por el sesgo anterior \\
+\bottomrule
+\end{tabularx}
+\caption{Comprobación del código de biomarcadores con casos sintéticos.}
+\label{tab:bio_sint}
+\end{table}
+
+\subsection{Primeros valores sobre máscaras reales}
+
+Sobre las máscaras de la U-Net de 6 imágenes de test de FIVES, normalizadas a 1024\,px, se obtuvo: DM ponderada entre 1,08 y 1,11; SOAM en torno a 0,056; densidad entre 0,044 y 0,104; dimensión fractal entre 1,18 y 1,31; entre 72 y 158 segmentos; y unos 0,2\,s por imagen.
+
+\subsection{Aspectos a revisar}
+
+\begin{enumerate}
+    \item \textbf{Sesgo del calibre.} La transformada de distancia mide la distancia del píxel central al fondo; multiplicada por 2 cuenta el píxel central dos veces, de modo que $2 \times \text{EDT}$ sobreestima el grosor en 1 píxel. El error relativo es mayor en los vasos finos (las arterias) que en los gruesos (las venas), y por eso sesga el AVR hacia arriba (0,666 frente a 0,636 en el caso sintético). La corrección es restar 1 píxel al calibre. La decisión de aplicarla corresponde a Joel; hasta entonces el código se mantiene tal cual lo escribió.
+    \item \textbf{Dimensión fractal baja.} Los valores sobre máscaras reales (1,18--1,31) quedan por debajo del rango de 1,4--1,5 que citaba la Entrega 1 y del comentario del código. Puede deberse a que, a 1024\,px, faltan los vasos más finos, o al recorte a la caja del esqueleto en el conteo de cajas. Hay que revisarlo antes de usar este biomarcador en el análisis clínico.
+    \item \textbf{Aviso de versión de \code{scikit-image}:} con la versión 0.26, \code{remove\_small\_holes(area\_threshold=...)} emite un aviso de parámetro obsoleto; no afecta al resultado.
+\end{enumerate}
+
+\subsection{Validación de los biomarcadores (E4)}
+
+E4 compara los biomarcadores calculados sobre la máscara manual y sobre la predicha (U-Net y Frangi) en el test de FIVES mediante el ICC(2,1) de acuerdo absoluto y gráficos de Bland-Altman (bloque de Jorge). Solo los biomarcadores con ICC $\ge 0{,}75$ se usarán en EyePACS. Con \code{analyze\_image(img, vessel\_mask=...)} y \code{biomarkers\_from\_masks} los tres métodos se miden con el mismo código.
+
+\pendiente{tabla de ICC con intervalo de confianza por biomarcador y método, gráficos de Bland-Altman y lista de biomarcadores que pasan el umbral}

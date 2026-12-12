@@ -1,0 +1,21 @@
+% ==============================================================================
+\section*{Nota sobre esta entrega y cómo leer la memoria}
+\addcontentsline{toc}{section}{Nota sobre esta entrega y cómo leer la memoria}
+% ==============================================================================
+
+Esta memoria corresponde a la \textbf{Entrega 2} del proyecto \textit{Oculómica} de la asignatura Análisis y Procesado de Imágenes Clínicas. Está organizada en dos partes:
+
+\begin{itemize}
+    \item \textbf{Parte I (secciones 1 a 5): Entrega 1.} Reproduce \textbf{íntegramente y sin ninguna modificación} el documento entregado el 18 de noviembre de 2026 (análisis, especificación y diseño metodológico). Se conserva tal cual, incluido el texto en azul, que marcaba los cambios y ampliaciones solicitados por el profesor en la revisión de aquella entrega. No se ha corregido ninguna frase de esa parte, aunque algunas decisiones hayan cambiado después: los cambios se explican en la Parte II.
+    \item \textbf{Parte II (secciones 6 en adelante): Entrega 2.} Documenta todo lo construido, ejecutado y decidido desde entonces: el código común del grupo, los datos que se han usado de verdad (y por qué algunos de los previstos se han descartado y ha habido que buscar otros nuevos), cada modelo con su diseño y sus resultados, los cambios respecto a lo planificado con su justificación, las incidencias encontradas y el estado de cada experimento.
+\end{itemize}
+
+\paragraph{Reglas que sigue la Parte II.}
+\begin{enumerate}
+    \item \textbf{Todas las cifras salen de ficheros del repositorio} del grupo (\code{results/}, \code{splits/}, \code{checkpoints/.../history.csv}) o de las salidas de los notebooks ejecutados en Kaggle. No hay valores estimados ni redondeados a ojo. Las figuras nuevas se han generado directamente a partir de esos ficheros.
+    \item \textbf{Lo que no se ha ejecutado todavía se dice explícitamente.} Los resultados que faltan aparecen marcados en rojo como \pendiente{descripción}, para poder localizarlos y completarlos en cuanto estén disponibles.
+    \item \textbf{Se distingue siempre entre validación y test.} Todos los parámetros (umbrales, normalizaciones, escalas, regularización) se eligieron en validación; el test solo se usó una vez, para informar del resultado final.
+    \item \textbf{Se indica el responsable de cada bloque} según el reparto del plan del grupo (Paco: datos, preprocesado, calidad y Frangi; Mangel: modelos y EyePACS; Joel: biomarcadores; Jorge: validación y estadística).
+\end{enumerate}
+
+\paragraph{Fecha de corte.} Los resultados recogidos corresponden al estado del repositorio a 12 de diciembre de 2026 (último cambio fusionado en la rama principal: \textit{pull request} \#7; el \#8, con el arreglo del notebook de disco óptico y el notebook de EyePACS, está abierto a la espera de revisión).
