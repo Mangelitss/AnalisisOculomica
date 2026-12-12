@@ -49,6 +49,7 @@ import torch
 
 from scipy.ndimage import binary_fill_holes
 
+from src.av_refine import refine_av
 from src.preprocess import crop_resize, fov_mask
 from src.segmentation import VesselSegmenter, build_model, prepare, to_original, _starts, _gaussian_weight
 
@@ -97,8 +98,10 @@ class AVSegmenter:
                 wsum[y:y + P, x0:x0 + P] += w
         return (acc / wsum)[:H, :W]
 
-    def predict(self, img_rgb, vessel_mask=None):
-        """img_rgb (H, W, 3) uint8 RGB -> dict(artery, vein, prob_artery, prob_vein, fov) al tamaño original."""
+    def predict(self, img_rgb, vessel_mask=None, refine=None, lam=1.0):
+        """img_rgb (H, W, 3) uint8 RGB -> dict(artery, vein, prob_artery, prob_vein, fov) al tamaño original.
+        refine: None/'pixel' (decisión por píxel), 'segment' (una clase por segmento de vaso) o
+        'graph' (segmentos + suavizado con los vecinos, intensidad lam). Ver src/av_refine.py."""
         x, fov_r, bbox = prepare(img_rgb, self.size, self.input_key)
         probs = to_original(self.probs_at_model_scale(x), bbox, img_rgb.shape)
         probs[..., 0][probs.sum(-1) == 0] = 1   # fuera del recorte: fondo
@@ -111,6 +114,8 @@ class AVSegmenter:
             vessel_mask = vessel_mask.astype(bool)
             artery = vessel_mask & (p_a >= p_v)
             vein = vessel_mask & (p_v > p_a)
+        if refine not in (None, 'pixel'):            # coherencia por segmentos del árbol vascular
+            artery, vein = refine_av(p_a, p_v, (artery | vein) & fov, mode=refine, lam=lam)
         return dict(artery=artery & fov, vein=vein & fov,
                     prob_artery=p_a.astype(np.float32), prob_vein=p_v.astype(np.float32), fov=fov)
 
@@ -127,12 +132,13 @@ def load_av_model(weights, **kwargs):
     return _DEFAULT_AV
 
 
-def predict_av(img_rgb, vessel_mask=None, segmenter=None):
-    """Interfaz común: (H, W, 3) uint8 RGB -> dict(artery, vein) (+ probabilidades y fov)."""
+def predict_av(img_rgb, vessel_mask=None, segmenter=None, refine=None, lam=1.0):
+    """Interfaz común: (H, W, 3) uint8 RGB -> dict(artery, vein) (+ probabilidades y fov).
+    refine='graph' da clases coherentes a lo largo de cada vaso (ver src/av_refine.py)."""
     seg = segmenter or _DEFAULT_AV
     if seg is None:
         raise RuntimeError('Llama antes a load_av_model(ruta_de_los_pesos)')
-    return seg.predict(img_rgb, vessel_mask=vessel_mask)
+    return seg.predict(img_rgb, vessel_mask=vessel_mask, refine=refine, lam=lam)
 
 
 def av_to_rgb(artery, vein, background=None):
