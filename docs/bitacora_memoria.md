@@ -86,6 +86,7 @@ Fechas de los commits (`git log`). Los PR son los de GitHub (`Mangelitss/Analisi
 | 11/12 | `01_unet_estandar_fives` | interactivo, GPU T4 ×2 | 13 épocas, mejor Dice val **0,9239** (época 7) |
 | 11/12 | `02 · Inferencia y evaluación…` | interactivo, GPU | umbral 0,49; Dice test **0,892** |
 | 12/12 | `03_arteria_vena` | versión guardada (*Save & Run All*), GPU | 168 épocas, acc A/V test **0,898** |
+| 12/12 | `03_arteria_vena` con el contenido de 03b | interactivo, GPU | coherencia A/V: λ = 0,3; saltos en FIVES 13,19 → 3,36 por 1000 px (−74,5 %); acc A/V test 0,894 |
 
 ---
 
@@ -442,7 +443,7 @@ Sin arteria/vena no hay AVR. El plan proponía como opción principal un modelo 
 
 ## 12. Arteria/vena coherente por segmentos y vecinos (notebook 03b, `src/av_refine.py`)
 
-*(Estado: código terminado, probado con casos sintéticos y con el notebook ejecutado de principio a fin con datos sintéticos y la red simulada; **pendiente de ejecutar en Kaggle con el modelo real**.)*
+*(Estado: código terminado, probado con casos sintéticos y **ejecutado en Kaggle con el modelo real el 12/12** (sesión interactiva del notebook `03_arteria_vena`, al que se le pegó el contenido de 03b). Resultados en §12.5.)*
 
 ### 12.1 Idea
 
@@ -499,6 +500,60 @@ La red A/V decide **píxel a píxel**, pero un vaso **no cambia de tipo** a lo l
 
 **Para la memoria:** con 4 + 4 imágenes de LES-AV la mejora en `acc_av` será orientativa. El argumento más fuerte será la reducción de saltos en FIVES junto con las figuras. Es además una aportación **clásica** (esqueleto, grafos, laplaciana) encima de un modelo de IA, que encaja muy bien con la asignatura.
 
+### 12.5 Resultados con el modelo real (Kaggle, 12/12)
+
+Ficheros: `results/av_refine_lesav.csv` (8 imágenes × 7 variantes × 7 métricas = 392 filas) y `results/av_refine_fives_saltos.csv` (40 imágenes × 3 variantes = 120 filas). "Saltos" = cambios de clase por cada 1000 px de esqueleto; `saltos_gt` se mide sobre los vasos manuales y `saltos_red` sobre los vasos que detecta la red.
+
+**LES-AV, validación (4 imágenes; aquí se elige λ):**
+
+| Variante | acc_av | Dice art. | Dice vena | Saltos (GT) | Saltos (red) |
+|---|---|---|---|---|---|
+| Píxel (red sola) | 0,9290 | 0,8318 | 0,8314 | 26,61 | 12,75 |
+| **Segmento** | **0,9398** | **0,8375** | **0,8349** | 14,72 | 11,26 |
+| Vecinos λ = 0,3 | 0,9335 | 0,8359 | 0,8329 | 14,15 | 10,85 |
+| Vecinos λ = 1 | 0,9314 | 0,8325 | 0,8302 | 14,09 | 10,90 |
+| Vecinos λ = 3 | 0,9232 | 0,8296 | 0,8272 | 14,62 | 10,52 |
+| Vecinos λ = 10 | 0,8962 | 0,8208 | 0,8181 | 14,26 | 10,84 |
+| Vecinos λ = 30 | 0,8838 | 0,7861 | 0,7862 | 13,73 | 10,08 |
+
+El notebook elige λ entre las variantes de vecinos y se quedó con **λ = 0,3**, el extremo inferior del barrido; el propio notebook avisó de que el óptimo cae en el borde. Ojo: en validación el **voto por segmento** (que equivale a λ = 0) supera a todas las variantes de vecinos en `acc_av`. La tendencia es clara: **cuanto mayor es λ, peor `acc_av`**.
+
+**LES-AV, test (4 imágenes):**
+
+| Variante | acc_av | Dice art. | Dice vena | Sens. art. | Sens. vena | Saltos (GT) | Saltos (red) |
+|---|---|---|---|---|---|---|---|
+| Píxel (red sola) | **0,8978** | 0,7535 | 0,8094 | 0,8687 | 0,9240 | 31,38 | 16,65 |
+| Segmento | 0,8968 | **0,7584** | **0,8103** | 0,8654 | 0,9255 | 14,56 | 11,56 |
+| Vecinos λ = 0,3 (elegida) | 0,8940 | **0,7584** | **0,8103** | 0,8596 | 0,9257 | 14,49 | 11,56 |
+| Vecinos λ = 1 | 0,8953 | 0,7557 | 0,8081 | 0,8640 | 0,9242 | 13,79 | 11,00 |
+| Vecinos λ = 30 | 0,8653 | 0,7272 | 0,7848 | 0,8657 | 0,8639 | 14,30 | 11,39 |
+
+`acc_av` por imagen de test (píxel → segmento → vecinos λ = 0,3): LES-AV-1 0,888 → 0,895 → 0,891; LES-AV-10 0,878 → 0,840 → 0,838; LES-AV-17 0,928 → 0,937 → 0,922; LES-AV-21 0,896 → 0,915 → 0,924. Mejora en 3 de las 4 imágenes, pero **LES-AV-10 empeora 4 puntos**: cuando la red se equivoca en la mayoría de un segmento, el voto convierte el segmento entero en error. Por eso la media no sube.
+
+**FIVES, saltos por cada 1000 px de esqueleto (40 imágenes de test, 10 por enfermedad):**
+
+| Grupo | Píxel | Segmento | Vecinos λ = 0,3 |
+|---|---|---|---|
+| A (DMAE) | 14,15 | 4,12 | **3,79** |
+| D (RD) | 13,11 | 3,53 | **3,14** |
+| G (glaucoma) | 12,32 | 3,36 | **3,10** |
+| N (normal) | 13,18 | 3,78 | **3,41** |
+| **Total (media ± DE)** | 13,19 ± 4,63 | 3,70 ± 0,94 | **3,36 ± 0,83** |
+
+Contrastes pareados (Wilcoxon, calculados localmente con los CSV):
+- Píxel → segmento: **−72,0 %** de saltos; mejora en 40/40 imágenes; p = 1,8·10⁻¹².
+- Píxel → vecinos λ = 0,3: **−74,5 %**; 40/40; p = 1,8·10⁻¹².
+- Segmento → vecinos λ = 0,3: **−9,0 %** adicional; 29/40; p = 2,3·10⁻⁴.
+- La fracción de vaso clasificada como arteria no cambia (0,503 → 0,501 → 0,500): el posproceso no sesga la decisión hacia una clase.
+
+### 12.6 Interpretación (para la memoria)
+
+1. **El objetivo se cumple en coherencia.** Los saltos arteria↔vena bajan alrededor de un 72–75 % en FIVES (en todas las imágenes y en todos los grupos de enfermedad) y más de la mitad en LES-AV sobre los vasos manuales (31,4 → 14,5). Las figuras del notebook lo muestran: vasos de un solo color de principio a fin. Los saltos que quedan incluyen los cruces reales, que cuentan igual en todos los métodos.
+2. **La exactitud píxel a píxel no mejora de forma apreciable.** En test `acc_av` se mantiene en 0,894–0,898 y el Dice de arteria sube muy poco (0,7535 → 0,7584). Con 4 imágenes de test las diferencias de unas milésimas no son significativas. En validación el voto por segmento sí sube +1,1 puntos (0,929 → 0,940).
+3. **Casi toda la ganancia la da el voto por segmento.** Los vecinos añaden un 9 % más de reducción de saltos en FIVES, estadísticamente significativo, pero a partir de λ ≈ 3 empiezan a propagar errores: una arteria y una vena unidas por error en el grafo terminan del mismo color, y en LES-AV `acc_av` cae hasta 0,865 con λ = 30. Con imágenes reales conviene un **λ pequeño (0,3–1)**, al contrario que en el caso sintético, donde hacía falta λ ≥ 1 (allí el error era un tramo entero bien rodeado de vecinos correctos, un caso más favorable).
+4. **Recomendación para el pipeline:** usar `refine='graph', lam=0.3` (o `refine='segment'`, prácticamente equivalente) para calcular biomarcadores que dependen de la identidad del vaso (calibres arteriolar y venular, AVR). Ahí importa más que cada vaso tenga un único tipo que ganar unas décimas de `acc_av`.
+5. **Limitaciones:** n = 4 + 4 en LES-AV; los saltos de FIVES miden coherencia, no corrección (un vaso entero mal clasificado tiene 0 saltos); LES-AV viene a 512 px en SMDG, así que el esqueleto es corto y los saltos por 1000 px salen más altos que en FIVES (2048 px). Siguiente paso posible: ampliar el barrido hacia λ < 0,3, ya que la elección quedó en el borde.
+
 ---
 
 ## 13. Disco óptico (notebook 05)
@@ -533,7 +588,7 @@ La red A/V decide **píxel a píxel**, pero un vaso **no cambia de tipo** a lo l
 | E2 | Segmentación por subgrupos | ver dónde falla | **hecho por enfermedad**; falta por calidad | glaucoma es el peor grupo para ambos métodos |
 | E3 | Generalización a DRIVE/CHASE | Dice ≥ 0,75 | pendiente | — |
 | E4 | ICC de biomarcadores | ICC ≥ 0,75 | pendiente (Joel/Jorge) | — |
-| E5 | A/V, disco y AVR | ICC del AVR ≥ 0,6 | **A/V hecho en LES-AV** (el plan decía RITE); disco y AVR pendientes | acc A/V 0,898 (n = 4) |
+| E5 | A/V, disco y AVR | ICC del AVR ≥ 0,6 | **A/V hecho en LES-AV** (el plan decía RITE), con posproceso de coherencia; disco y AVR pendientes | acc A/V 0,898 (n = 4); saltos −74,5 % con coherencia |
 | E6 | Biomarcadores vs. grado de RD | p < 0,05 corregido | pendiente; partición por paciente lista | — |
 | E7 | U-Net vs. AutoMorph en EyePACS | informativo | pendiente | — |
 | E8 | Clasificador de RD | biomarcadores > azar | pendiente | — |
@@ -588,6 +643,7 @@ La red A/V decide **píxel a píxel**, pero un vaso **no cambia de tipo** a lo l
 | Selección y resultados de Frangi | `results/frangi_umbral.json`, `results/seg_frangi_fives.csv` | sí |
 | Resultados de la U-Net estándar (val y test) | `results/seg_unet_std_fives.csv` | sí |
 | Resultados A/V en test | `results/av_unet_test.csv` | sí |
+| Coherencia A/V (LES-AV y saltos en FIVES) | `results/av_refine_lesav.csv`, `results/av_refine_fives_saltos.csv` | sí |
 | Pesos U-Net de vasos | `checkpoints/unet_std/` (`best.pt`, `last.pt`, `history.csv`, `unet_std_final.pt`) y dataset de Kaggle `oculomica-pesos-unet` | **no** (`.gitignore`) |
 | Pesos U-Net A/V | `checkpoints/av_unet/` (`best.pt`, `last.pt`, `history.csv`) y salida del notebook `03_arteria_vena` en Kaggle | **no** |
 | Máscaras de test de la U-Net | `predicciones/unet_std/fives_test/masks/` (200 PNG) | **no** |
@@ -599,7 +655,7 @@ La red A/V decide **píxel a píxel**, pero un vaso **no cambia de tipo** a lo l
 ## 19. Pendientes y siguientes pasos
 
 **Inmediatos (Mangel):**
-1. Ejecutar el **notebook 03b** en Kaggle con el modelo real. Antes hay que subir la nueva carpeta `src/` (con `av_refine.py`) como nueva versión del dataset del repo. Después, analizar los resultados de coherencia A/V.
+1. ~~Ejecutar el notebook 03b con el modelo real~~ **hecho el 12/12** (§12.5). Opcional: ampliar el barrido a λ < 0,3, porque la elección quedó en el borde.
 2. Publicar `unet_std_final.pt` (y el modelo A/V) como datasets de Kaggle compartidos con el grupo.
 3. Ejecutar el **notebook 05** (disco óptico).
 4. **U-Net mejorada** (ResNet34 + clDice) para la ablación de E1, si da tiempo (el objetivo de 0,88 ya se cumple con la estándar).
@@ -629,7 +685,9 @@ La red A/V decide **píxel a píxel**, pero un vaso **no cambia de tipo** a lo l
 
 **¿Cómo se eligió el umbral 0,49?** Barriendo de 0,30 a 0,70 en validación y quedándonos con el máximo Dice medio por imagen. El test no se usó.
 
-**¿Qué aporta la coherencia por segmentos si ya hay una red?** La red decide píxel a píxel y no sabe que un vaso no cambia de tipo. El posproceso impone esa regla anatómica con técnicas clásicas (esqueleto, grafo y regularización con la laplaciana) y en el caso sintético recupera un tramo entero mal clasificado (0,83 → 0,9999). Los resultados reales están pendientes.
+**¿Qué aporta la coherencia por segmentos si ya hay una red?** La red decide píxel a píxel y no sabe que un vaso no cambia de tipo. El posproceso impone esa regla anatómica con técnicas clásicas (esqueleto, grafo y regularización con la laplaciana) y en el caso sintético recupera un tramo entero mal clasificado (0,83 → 0,9999). Con el modelo real reduce los saltos arteria↔vena un 74,5 % en FIVES (40/40 imágenes, p = 1,8·10⁻¹²) sin cambiar la exactitud (`acc_av` en test 0,898 → 0,894, n = 4). No vende más acierto, sino vasos coherentes, que es lo que necesita el cálculo de calibres y del AVR.
+
+**¿Por qué λ tan pequeño?** Se eligió en validación. Con λ grande, un error del grafo (una arteria y una vena unidas por error) propaga el color de un vaso al otro y `acc_av` cae (0,865 con λ = 30). La mayor parte de la ganancia ya la da el voto por segmento.
 
 **¿Por qué no se cuentan los cruces en A/V?** En un cruce el píxel pertenece a la vez a una arteria y a una vena: no hay una única respuesta correcta.
 
