@@ -74,9 +74,16 @@ La partición de SMDG quedó en 2172 imágenes de entrenamiento, 465 de validaci
 \begin{itemize}
     \item \textbf{La U-Net localiza el disco con mucha precisión:} Dice mediano 0,957 (media 0,941) y el centro se desvía de mediana un 3,7\,\% del radio. El 98,1\,\% de las imágenes de test tiene un error de centro menor que un cuarto del radio, y el 99,4\,\% menor que medio radio; solo 3 de 466 imágenes bajan de un Dice de 0,5.
     \item \textbf{El método clásico es claramente peor} (Dice 0,849, error de centro 0,151) pero razonable como respaldo.
-    \item \textbf{El respaldo no se activó en el test:} la combinación final coincide con la U-Net en la mediana, porque la U-Net dio una predicción plausible en todas las imágenes.
+    \item \textbf{El respaldo clásico se activó en una sola imagen de test} (\code{G1020-251}), en la que la U-Net dio un disco de tamaño no plausible (Dice 0,225); el respaldo tampoco acertó (Dice 0). Por eso la combinación final coincide con la U-Net en la mediana y apenas difiere en la media (0,940 frente a 0,941). El control de plausibilidad funciona como estaba previsto, pero en esta imagen difícil ninguno de los dos métodos localiza el disco.
     \item \textbf{Rendimiento homogéneo entre fuentes:} el Dice mediano por fuente va de 0,948 (G1020) a 0,978 (Drishti-GS).
     \item \textbf{Criterio del plan para E5} ($> 85\,\%$ de discos bien localizados): \textbf{cumplido} con holgura si se toma como bien localizado un error de centro menor que medio radio.
 \end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_disco_fuentes.png}
+    \caption{Disco óptico en el test de SMDG por fuente (466 imágenes; generada a partir de \texttt{results/disc\_test.csv}). Izquierda: Dice; derecha: error del centro relativo al radio real (el eje se corta en 1; 12 imágenes del método clásico superan ese valor). La U-Net supera al método clásico en todas las fuentes, y las diferencias son mayores en PAPILA y Drishti-GS.}
+    \label{fig:disco_fuentes}
+\end{figure}
 
 \pendiente{porcentaje de uso del respaldo clásico en EyePACS y figuras de la sección 10 del notebook}

@@ -30,11 +30,51 @@ Esta parte responde a las hipótesis clínicas ($H_3$ y $H_4$). El código del p
 
 \pendiente{ejecución en Kaggle: imágenes por grado, porcentaje de descarte por calidad y por grado, uso del respaldo clásico del disco, revisión de las 50 máscaras y figuras}
 
-\subsection{AutoMorph como referencia (M6 y E7)}
+\subsection{AutoMorph como referencia externa (M6 y E7)}
 
-El notebook \code{calculos} de Joel clona AutoMorph \cite{zhou2022automorph}, instala sus dependencias, genera el fichero de resolución que necesita y ejecuta sus módulos de preprocesado, calidad y segmentación (\code{run.sh --no\_feature}), y después aplica \code{biomarkers.py} a sus máscaras. Se probó con un número pequeño de imágenes. El siguiente paso es lanzarlo por lotes sobre \code{muestra\_eyepacs.csv} para el experimento E7: acuerdo entre nuestra U-Net y AutoMorph en EyePACS (Dice entre máscaras e ICC entre biomarcadores), que mide cuánto generaliza nuestra U-Net entrenada en FIVES a otro dominio.
+AutoMorph \cite{zhou2022automorph}, descrito en el estado del arte de la Entrega 1, es la herramienta de referencia del proyecto. En esta entrega cumple dos papeles: es el punto de partida sobre el que Joel desarrolló el código de biomarcadores y es el método externo con el que se comparará nuestro \textit{pipeline} en EyePACS (E7).
 
-\pendiente{resultados de E7}
+\paragraph{Cómo se ejecuta (notebook \code{calculos}, Joel).}
+\begin{enumerate}
+    \item Se clona el repositorio oficial de AutoMorph en \code{/kaggle/working} y se instalan solo las dependencias que no trae Kaggle (\code{efficientnet\_pytorch} 0.7.1, \code{timm}, \code{skan} y \code{munch}).
+    \item Se copian las imágenes a la carpeta \code{images/} de AutoMorph y se genera el fichero \code{resolution\_information.csv} que exige (\code{generate\_resolution.py}).
+    \item Se ejecuta \code{run.sh --no\_feature}, es decir, los módulos \textbf{M0} (preprocesado y recorte del FOV), \textbf{M1} (clasificador de calidad) y \textbf{M2} (vasos binarios, arteria/vena y disco y copa ópticos), y se \textbf{salta M3}, el módulo de biomarcadores de AutoMorph.
+    \item Sobre las máscaras de M2 se calculan los biomarcadores con \code{biomarkers.py}, el mismo código que usa nuestro \textit{pipeline}: FOV a partir de M0; arterias = canal rojo o verde de la máscara de arteria/vena y venas = canal azul o verde (los cruces, en verde, cuentan para los dos árboles); disco a partir de la máscara de disco y copa, con centro en su centroide y diámetro del círculo de igual área. El resultado se guarda en formato largo con \code{metodo = AutoMorph}.
+\end{enumerate}
+
+\paragraph{Por qué se salta M3.} Al calcular los biomarcadores de AutoMorph con el código de Joel, cualquier diferencia entre AutoMorph y nuestro \textit{pipeline} se deberá a la \textbf{segmentación} (vasos, arteria/vena y disco) y no a fórmulas distintas de tortuosidad, calibre o AVR. Es la comparación que interesa para $H_1$ y E7. Las columnas propias de M3 (\code{AVR\_Knudtson\_zone\_b}, \code{Distance\_tortuosity}, \code{Fractal\_dimension}, etc.) se pueden obtener ejecutando AutoMorph sin \code{--no\_feature} si se quiere una comparación adicional con su implementación original.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{2.6cm} X X}
+\toprule
+\textbf{Etapa} & \textbf{Nuestro \textit{pipeline}} & \textbf{AutoMorph (tal y como se usa)} \\
+\midrule
+Preprocesado & FOV por umbral del rojo; FOV normalizado a 1024\,px & M0: recorte del FOV y redimensionado propios \\
+Calidad & Cinco métricas interpretables con umbrales (\code{quality.py}) & M1: clasificador EfficientNet entrenado en EyeQ \\
+Vasos & U-Net propia entrenada en FIVES & M2: conjunto de redes de AutoMorph \\
+Arteria/vena & U-Net propia (LES-AV) sobre nuestros vasos + coherencia por grafo & M2: red de arteria/vena de AutoMorph \\
+Disco & U-Net propia (SMDG) + respaldo clásico & M2: segmentación de disco y copa \\
+Biomarcadores & \code{biomarkers.py} (Joel) & \code{biomarkers.py} (Joel), en lugar de M3 \\
+\bottomrule
+\end{tabularx}
+\caption{Comparación entre nuestro \textit{pipeline} y AutoMorph tal y como se usan en el proyecto.}
+\label{tab:automorph_vs}
+\end{table}
+
+\paragraph{Cuidado con la escala.} Nuestro \textit{pipeline} mide a FOV de 1024\,px y AutoMorph a su propia resolución de trabajo. Los biomarcadores adimensionales (DM, densidad, AVR, dimensión fractal) se pueden comparar directamente, pero los que dependen de píxeles (SOAM, calibres, CRAE y CRVE) deben llevarse a la misma escala antes de comparar valores absolutos, o compararse solo por correlación de rangos.
+
+\paragraph{Estado.} El notebook se probó con un número pequeño de imágenes (la celda de muestra toma las primeras imágenes encontradas) y genera \code{results/biomarkers\_200.csv}. Las etiquetas \code{dataset} y \code{subconjunto} están fijadas a mano en el código y hay que ajustarlas en cada ejecución.
+
+\paragraph{Lo que falta.}
+\begin{enumerate}
+    \item \textbf{FIVES (E1 y E4):} ejecutarlo sobre las 200 imágenes de test, para añadir AutoMorph como tercer método de E1 (Dice frente a la máscara manual) y como método adicional en el ICC de E4.
+    \item \textbf{EyePACS (E7):} ejecutarlo por lotes de 250 sobre \code{splits/muestra\_eyepacs.csv}, la misma muestra que el notebook 07, en lugar de sobre las primeras imágenes del conjunto. Después: Dice entre las máscaras de vasos de AutoMorph y de nuestra U-Net (a la misma resolución), ICC y Bland-Altman entre los biomarcadores de ambos, y comparación de la fracción de imágenes que AutoMorph (M1) considera no gradables con las que descarta nuestro filtro de calidad.
+    \item Según el plan, si falta GPU, los lotes de AutoMorph se pueden lanzar desde la cuenta de otro miembro del grupo con el mismo notebook.
+\end{enumerate}
+
+\pendiente{resultados de AutoMorph en FIVES (E1) y en EyePACS (E7)}
 
 \subsection{Estadística por grado de RD (M8, E6)}
 
