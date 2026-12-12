@@ -3,7 +3,7 @@ Arteria/vena y disco óptico — Mangel.
 
 Interfaz del grupo:
     predict_av(img_rgb) -> dict(artery, vein)      (+ prob_artery, prob_vein, fov)
-    predict_disc(img_rgb) -> dict(mask, center, radius)   (+ prob, fov, method)
+    predict_disc(img_rgb) -> dict(mask, center, radius, diameter)   (+ prob, fov, method)
     disc_zone(center, radius, shape)  -> anillo de la zona B de Knudtson (2r-3r del centro)
 
 DISCO ÓPTICO (notebook 05)
@@ -210,7 +210,7 @@ def disc_classic(img_rgb, vessel_mask=None, size=512, ratio=DEFAULT_DISC_RATIO, 
     center = (x0 + cx / scale, y0 + cy / scale)                   # de vuelta a la imagen original
     radius = r_px / scale
     return dict(mask=circle_mask(center, radius, img_rgb.shape) & fov0, center=center, radius=radius,
-                prob=None, fov=fov0, method='clasico')
+                diameter=2 * radius, prob=None, fov=fov0, method='clasico')
 
 
 class DiscSegmenter:
@@ -230,10 +230,11 @@ class DiscSegmenter:
         ok = fit is not None and D > 0 and self.ratio_range[0] <= 2 * fit[2] / D <= self.ratio_range[1]
         if ok or not fallback:
             if fit is None:
-                return dict(mask=out['mask'], center=None, radius=None, prob=out['prob'], fov=out['fov'],
-                            method='unet_vacio')
+                return dict(mask=out['mask'], center=None, radius=None, diameter=None, prob=out['prob'],
+                            fov=out['fov'], method='unet_vacio')
             m, c, r = fit
-            return dict(mask=m, center=c, radius=r, prob=out['prob'], fov=out['fov'], method='unet')
+            return dict(mask=m, center=c, radius=r, diameter=2 * r, prob=out['prob'], fov=out['fov'],
+                        method='unet')
         res = disc_classic(img_rgb, vessel_mask, size=self.net.size, ratio=self.ratio)
         res['prob'] = out['prob']
         return res
@@ -252,7 +253,8 @@ def load_disc_model(weights, **kwargs):
 
 
 def predict_disc(img_rgb, vessel_mask=None, segmenter=None):
-    """Interfaz común: (H, W, 3) uint8 RGB -> dict(mask, center=(x, y), radius, prob, fov, method).
+    """Interfaz común: (H, W, 3) uint8 RGB -> dict(mask, center=(x, y), radius, diameter, prob, fov, method).
+    diameter = 2 * radius (DD), el valor que espera avr() de src/biomarkers.py.
     Sin modelo cargado usa el método clásico."""
     seg = segmenter or _DEFAULT_DISC
     if seg is None:
