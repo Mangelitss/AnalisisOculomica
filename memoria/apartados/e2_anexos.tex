@@ -1,0 +1,242 @@
+% ==============================================================================
+\section{Selección completa de Frangi en validación}
+\label{anx:frangi}
+% ==============================================================================
+
+Contenido de \code{results/frangi\_umbral.json} (campo \code{comparacion\_val}, notebook 04, versión 3). Dice medio en las 90 imágenes de validación. ``En extremo'' indica que el óptimo cayó en el borde del barrido de umbrales.
+
+\begin{table}[H]
+\centering
+\footnotesize
+\begin{tabular}{c c c c c c c c}
+\toprule
+\textbf{Escalas} & \textbf{Normaliz.} & \textbf{Binarización} & \textbf{Ratio bajo} & \textbf{Umbral alto} & \textbf{Umbral bajo} & \textbf{Dice val.} & \textbf{En extremo} \\
+\midrule
+\textbf{0,5--6} & \textbf{p99} & \textbf{global} & --- & \textbf{0,54} & --- & \textbf{0,4589} & no \\
+0,5--6 & p99 & histéresis & 0,7 & 0,76 & 0,532 & 0,4589 & no \\
+1--7 & p99 & histéresis & 0,3 & 0,58 & 0,174 & 0,4578 & no \\
+1--7 & p99 & global & --- & 0,18 & --- & 0,4561 & no \\
+1--7 & p99 & histéresis & 0,7 & 0,26 & 0,182 & 0,4561 & no \\
+1--7 & p99 & histéresis & 0,5 & 0,36 & 0,180 & 0,4561 & no \\
+1--7 & p99,5 & global & --- & 0,14 & --- & 0,4537 & no \\
+0,5--6 & p99,5 & global & --- & 0,52 & --- & 0,4509 & no \\
+1--7 & máx. & global & --- & 0,03 & --- & 0,4365 & no \\
+0,5--6 & máx. & global & --- & 0,50 & --- & 0,4313 & no \\
+0,5--6 & p99 & histéresis & 0,5 & 0,80 & 0,400 & 0,4285 & \textbf{sí} \\
+0,5--6 & p99 & histéresis & 0,3 & 0,80 & 0,240 & 0,3613 & \textbf{sí} \\
+\bottomrule
+\end{tabular}
+\caption{Todas las configuraciones de Frangi evaluadas en validación.}
+\label{tab:anx_frangi}
+\end{table}
+
+Configuración final guardada: escalas de 0,5 a 6 en pasos de 0,5, normalización por el percentil 99, umbral global 0,54, sin umbral bajo y objetos de al menos 80 píxeles.
+
+% ==============================================================================
+\section{Historial de entrenamiento de la U-Net de vasos}
+\label{anx:unet_hist}
+% ==============================================================================
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{c c c c c}
+\toprule
+\textbf{Época} & \textbf{Pérdida entrenamiento} & \textbf{Pérdida validación} & \textbf{Dice validación} & \textbf{s/época} \\
+\midrule
+0 & 1,1211 & 1,0038 & 0,8770 & 184 \\
+1 & 0,8966 & 0,8438 & 0,8900 & 191 \\
+2 & 0,7505 & 0,6974 & 0,9024 & 191 \\
+3 & 0,6090 & 0,5836 & 0,9096 & 191 \\
+4 & 0,4943 & 0,4558 & 0,9191 & 191 \\
+5 & 0,4057 & 0,3518 & 0,9176 & 191 \\
+6 & 0,3378 & 0,2975 & 0,9125 & 190 \\
+\textbf{7} & \textbf{0,2897} & \textbf{0,2448} & \textbf{0,9239} & 191 \\
+8 & 0,2566 & 0,2228 & 0,9219 & 191 \\
+9 & 0,2337 & 0,2028 & 0,9205 & 191 \\
+10 & 0,2216 & 0,1886 & 0,9208 & 191 \\
+11 & 0,2106 & 0,1768 & 0,9237 & 191 \\
+12 & 0,2054 & 0,1781 & 0,9193 & 191 \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{checkpoints/unet\_std/history.csv}. Dice sobre teselas de 512, umbral 0,5, dentro del FOV. Parada tras la época 12 (5 épocas sin superar 0,9239); se recargaron los pesos de la época 7.}
+\label{tab:anx_unet_hist}
+\end{table}
+
+% ==============================================================================
+\section{Historial de entrenamiento de la U-Net de arteria/vena}
+\label{anx:av_hist}
+% ==============================================================================
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{c c c c c}
+\toprule
+\textbf{Época} & \textbf{Pérdida entrenamiento} & \textbf{Pérdida validación} & \textbf{Dice arteria (val.)} & \textbf{Dice vena (val.)} \\
+\midrule
+0 & 1,894 & 1,969 & 0,030 & 0,116 \\
+5 & 1,258 & 1,275 & 0,242 & 0,553 \\
+10 & 1,047 & 1,061 & 0,544 & 0,642 \\
+20 & 0,737 & 0,725 & 0,733 & 0,749 \\
+40 & 0,447 & 0,468 & 0,765 & 0,786 \\
+60 & 0,358 & 0,387 & 0,781 & 0,801 \\
+80 & 0,308 & 0,368 & 0,787 & 0,801 \\
+100 & 0,285 & 0,358 & 0,785 & 0,801 \\
+120 & 0,269 & 0,349 & 0,790 & 0,807 \\
+\textbf{137} & \textbf{0,251} & \textbf{0,320} & \textbf{0,811} & \textbf{0,817} \\
+150 & 0,253 & 0,340 & 0,795 & 0,806 \\
+167 & 0,230 & 0,365 & 0,772 & 0,797 \\
+\bottomrule
+\end{tabular}
+\caption{Selección de épocas de \texttt{checkpoints/av\_unet/history.csv} (168 épocas de unos 11\,s). Parada en la época 167, 30 épocas después de la mejor (paciencia 30).}
+\label{tab:anx_av_hist}
+\end{table}
+
+% ==============================================================================
+\section{Métricas por imagen de arteria/vena en test}
+\label{anx:av_img}
+% ==============================================================================
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c c}
+\toprule
+\textbf{Imagen} & \textbf{Dice arteria} & \textbf{Dice vena} & \textbf{acc A/V} & \textbf{Sens. arteria} & \textbf{Sens. vena} \\
+\midrule
+LES-AV-1 & 0,758 & 0,782 & 0,888 & 0,876 & 0,899 \\
+LES-AV-10 & 0,744 & 0,803 & 0,878 & 0,836 & 0,921 \\
+LES-AV-17 & 0,769 & 0,818 & 0,928 & 0,914 & 0,940 \\
+LES-AV-21 & 0,743 & 0,835 & 0,896 & 0,849 & 0,936 \\
+\midrule
+\textbf{Media} & \textbf{0,753} & \textbf{0,809} & \textbf{0,898} & \textbf{0,869} & \textbf{0,924} \\
+\bottomrule
+\end{tabular}
+\caption{\texttt{results/av\_unet\_test.csv} (LES-AV, sin posproceso).}
+\label{tab:anx_av_img}
+\end{table}
+
+% ==============================================================================
+\section{Interfaces de \texttt{src/}}
+\label{anx:interfaces}
+% ==============================================================================
+
+Funciones públicas de cada módulo, tal y como están en el repositorio. Todas reciben imágenes RGB \code{uint8} de cualquier tamaño y devuelven los resultados al tamaño original, salvo el \textit{pipeline}, que trabaja a la escala normalizada.
+
+\begin{verbatim}
+# src/preprocess.py
+fov_mask(img_rgb, threshold=None, erode_px=5) -> bool (H, W)
+crop_to_fov(img, mask) -> (img_crop, mask_crop, bbox)      # bbox = (y0, y1, x0, x1)
+green_clahe(img_rgb, fov=None, clip_limit=2.0, tile_grid_size=(8, 8)) -> uint8 (H, W)
+crop_resize(img_rgb, fov, size=1024) -> (img, fov, bbox, scale)
+preprocess(img_rgb, size=1024) -> dict(image, green_clahe, fov, bbox, scale)
+
+# src/quality.py
+quality_metrics(img_rgb, fov=None, size=1024)
+    -> dict(brillo, contraste, nitidez, saturacion, fov_frac)
+reasons_from_metrics(metrics, thresholds=None) -> list[str]
+is_gradable(img_rgb, fov=None, thresholds=None) -> (bool, dict)
+
+# src/classic.py
+compute_frangi_response(img_rgb, fov=None, norm_size=1024, sigmas=range(1, 8),
+                        norm='max') -> float32 (H, W)
+binarize_frangi(resp, fov, threshold, threshold_low=None, min_size=80) -> bool (H, W)
+frangi_segment(img_rgb, fov=None, threshold=0.18, threshold_low=None, min_size=80,
+               sigmas=range(1, 8), norm=99.0) -> bool (H, W)
+
+# src/segmentation.py
+load_model(weights) -> VesselSegmenter
+predict_vessels(img_rgb) -> dict(mask, prob, fov)
+segment_folder(in_dir, out_dir, segmenter=None, prob_format='npy', limit=None)
+
+# src/av_disc.py
+load_av_model(weights) -> AVSegmenter
+predict_av(img_rgb, vessel_mask=None, refine=None, lam=1.0)
+    -> dict(artery, vein, prob_artery, prob_vein, fov)
+load_disc_model(weights) -> DiscSegmenter
+predict_disc(img_rgb, vessel_mask=None)
+    -> dict(mask, center, radius, diameter, prob, fov, method)
+disc_zone(center, radius, shape, inner=2.0, outer=3.0) -> bool (H, W)   # zona B
+disc_classic(img_rgb, vessel_mask=None, size=512) -> dict(...)          # respaldo
+
+# src/av_refine.py
+refine_av(prob_artery, prob_vein, vessel_mask, mode='graph', lam=1.0)
+    -> (artery, vein)
+vessel_graph(vessel_mask, merge_radius=None, dir_radius=None, angle_min=140.0)
+
+# src/biomarkers.py (Joel)
+vessel_biomarkers(mask, fov) -> dict(dm_mean, dm_median, dm_wmean, soam_mean,
+                                     density, fractal_dim, n_segments)
+vessel_widths(mask) -> array (calibre en px de cada segmento)
+avr(artery_mask, vein_mask, disc_center, disc_diameter)
+    -> dict(crae, crve, avr, n_arteries, n_veins)
+
+# src/pipeline.py
+load_models(vessel=None, av=None, disc=None, **kwargs)
+normalize(img_rgb, size=1024, mask=None) -> (img_n, fov_n, mask_n, scale)
+biomarkers_from_masks(vessel, fov, artery=None, vein=None,
+                      disc_center=None, disc_diameter=None) -> dict
+analyze_image(img_rgb, vessel_mask=None, size=1024, refine='graph', lam=0.3)
+    -> dict(metrics, image, fov, vessel, artery, vein, disc, scale)
+to_long(metrics, imagen, dataset, subconjunto, metodo) -> list[dict]
+
+# src/drive_backup.py
+DriveBackup(folder, subfolder=None, enabled=True).upload_many(paths, tag=None)
+\end{verbatim}
+
+% ==============================================================================
+\section{Cronología del desarrollo}
+\label{anx:cronologia}
+% ==============================================================================
+
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{longtable}{p{1.1cm} p{2.6cm} p{11.2cm}}
+\caption{Cambios del repositorio por fecha (\texttt{git log}).}\label{tab:anx_cronologia}\\
+\toprule
+\textbf{Fecha} & \textbf{Commit / PR} & \textbf{Cambio} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Fecha} & \textbf{Commit / PR} & \textbf{Cambio} \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+05/12 & \code{7b71f66} & Estructura inicial: \code{src/} (preprocesado, calidad, cargadores, segmentación, arteria/vena y disco, Frangi), notebooks 00, 00b, 01, 02, 03 y 04, \code{.gitignore} y \code{.gitattributes}. \\
+05/12 & \code{f993c0d} & Disco óptico: U-Net con respaldo clásico, ajuste de círculo, zona B y notebook 05. \\
+05/12 & \code{26903dd} & Particiones oficiales: FIVES (800 imágenes) y EyePACS por paciente (35.126). \\
+10/12 & \code{0212948} & Copias en Google Drive; paciencia 5 y vuelta a la mejor época en el notebook 01; notebook 03 con cargadores de LES-AV, RITE y RAV, cruces ignorados y partición de arteria/vena. \\
+10/12 & \code{efbb1ba} & Frangi v2: normalización por percentil, respuesta guardada en \code{.npy}, barrido fino con aviso de extremo y mensajes claros si falta el repositorio. \\
+11/12 & PR \#1 & Frangi v3: histéresis y dos juegos de escalas. \\
+11/12 & PR \#2 & Resultados de E1 (Frangi y U-Net estándar en FIVES). \\
+12/12 & PR \#3 & Resultados de la U-Net de arteria/vena en LES-AV. \\
+12/12 & PR \#4 & Coherencia arteria/vena por segmentos y grafo. \\
+12/12 & PR \#5 & Bitácora técnica del proyecto. \\
+12/12 & PR \#6 & Resultados de la coherencia arteria/vena con el modelo real. \\
+12/12 & PR \#7 & Biomarcadores de Joel en \code{src/} y \textit{pipeline} completo. \\
+12/12 & PR \#8 & Emparejamiento de SMDG y FOV vacío en el disco; notebook 07 de EyePACS; guion de trabajo. \\
+\end{longtable}
+}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{c l l X}
+\toprule
+\textbf{Fecha} & \textbf{Notebook} & \textbf{Modo} & \textbf{Resultado principal} \\
+\midrule
+10--11/12 & Frangi 04 (v2) & Interactivo, CPU & Dice val. 0,456 (p99, umbral 0,18); test 0,426 \\
+11/12 & Frangi 04 (v3) & Interactivo, CPU & Dice val. 0,459 (escalas 0,5--6, p99, umbral 0,54); test \textbf{0,439} \\
+11/12 & 01 U-Net estándar & Interactivo, GPU T4 $\times$2 & 13 épocas; mejor Dice val. \textbf{0,9239} (época 7) \\
+11/12 & 02 Inferencia & Interactivo, GPU & Umbral 0,49; Dice test \textbf{0,892} \\
+12/12 & 03 Arteria/vena & Versión guardada, GPU & 168 épocas; acc A/V test \textbf{0,898} \\
+12/12 & 03b Coherencia & Interactivo, GPU & $\lambda = 0{,}3$; saltos en FIVES $13{,}19 \rightarrow 3{,}36$ ($-74{,}5\,\%$) \\
+12/12 & 05 Disco óptico & Interactivo, GPU & Detenido por la división por cero con FOV vacío; corregido y pendiente de relanzar \\
+\bottomrule
+\end{tabularx}
+\caption{Ejecuciones en Kaggle y su resultado principal.}
+\label{tab:anx_kaggle}
+\end{table}

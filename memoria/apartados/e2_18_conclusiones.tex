@@ -1,0 +1,28 @@
+% ==============================================================================
+\section{Conclusiones y trabajo pendiente}
+\label{sec:e2_conclusiones}
+% ==============================================================================
+
+\subsection{Conclusiones}
+
+\begin{enumerate}
+    \item Se ha construido un sistema modular y reproducible que lleva una retinografía hasta 14 biomarcadores vasculares con una sola llamada, usando el mismo preprocesado, la misma escala y el mismo código de biomarcadores para cualquier método de segmentación.
+    \item La U-Net estándar cumple los objetivos de segmentación (Dice de test $0{,}892$, clDice $0{,}900$) y supera con claridad a una línea base clásica bien ajustada en todas las imágenes y enfermedades. La parte de segmentación de $H_1$ queda demostrada.
+    \item La separación entre arterias y venas con un modelo propio funciona (exactitud $0{,}898$ en LES-AV), y el posproceso de coherencia por segmentos y grafo elimina tres cuartas partes de los cambios de clase espurios sin pérdida de exactitud.
+    \item Varios planes de la Entrega 1 se han adaptado a la realidad de los datos y del entorno: se han buscado conjuntos nuevos (LES-AV y SMDG) para arteria/vena y disco, se ha usado la versión redimensionada de EyePACS y se ha corregido una fuga de pacientes en su partición. Todos los cambios están justificados y documentados.
+    \item La parte clínica (E4, E6 a E9) está diseñada y su código preparado; es el trabajo prioritario que queda.
+\end{enumerate}
+
+\subsection{Trabajo pendiente, por orden de prioridad}
+
+\begin{enumerate}
+    \item \textbf{Disco óptico:} hecho (Tabla~\ref{tab:disco_test}); falta contar el uso del respaldo clásico en EyePACS.
+    \item \textbf{Pesos compartidos:} añadir los pesos de arteria/vena y disco al conjunto de pesos de Kaggle y compartirlo con el grupo.
+    \item \textbf{E4} (Joel y Jorge): biomarcadores sobre máscaras manuales, U-Net y Frangi en el test de FIVES; ICC y Bland-Altman; lista de biomarcadores validados. Revisar antes el sesgo del calibre y la dimensión fractal.
+    \item \textbf{EyePACS:} ejecutar el notebook 07, revisar las 50 máscaras y lanzar AutoMorph sobre la misma muestra (E7).
+    \item \textbf{E6:} estadística por grado de RD con los biomarcadores validados (notebook 08).
+    \item \textbf{E0, E2 por calidad y E3:} ejecutar la calibración del filtro de calidad y la generalización a DRIVE y CHASE\_DB1.
+    \item \textbf{E8 y E9:} clasificador e interpretabilidad (notebook 09).
+    \item \textbf{Aplicación web} con las páginas del plan.
+    \item \textbf{Opcional:} U-Net con ResNet34 y clDice, RAV para arteria/vena, barrido de $\lambda < 0{,}3$ y espacio latente.
+\end{enumerate}

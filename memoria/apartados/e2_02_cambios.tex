@@ -1,0 +1,103 @@
+% ==============================================================================
+\section{Cambios respecto a la Entrega 1}
+\label{sec:e2_cambios}
+% ==============================================================================
+
+Al pasar del diseño a la implementación, varias decisiones de la Entrega 1 han cambiado. En algunos casos el dato o el modelo previsto no estaba disponible en el entorno de trabajo (Kaggle), en otros apareció una opción mejor integrada con el resto del sistema y en otros el objetivo se cumplió antes de lo previsto y no hizo falta la alternativa más costosa. La Tabla~\ref{tab:cambios} recoge todos los cambios; los apartados siguientes explican con más detalle los más importantes.
+
+{\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{longtable}{p{2.1cm} p{3.9cm} p{4.2cm} p{4.6cm}}
+\caption{Cambios respecto a la Entrega 1: qué se planteó, qué se ha hecho y por qué.}\label{tab:cambios}\\
+\toprule
+\textbf{Aspecto} & \textbf{Entrega 1} & \textbf{Entrega 2 (implementado)} & \textbf{Motivo del cambio} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Aspecto} & \textbf{Entrega 1} & \textbf{Entrega 2 (implementado)} & \textbf{Motivo del cambio} \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\textit{Continúa en la página siguiente}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{4}{l}{\textbf{Datos}} \\
+\midrule
+FIVES & Base principal; validación del 15\,\% estratificada por patología y respetando el paciente. & Igual: 510 entrenamiento, 90 validación y 200 test oficial. Validación estratificada por enfermedad, por imagen. & La copia de FIVES usada no identifica al paciente en los nombres de fichero (p.\,ej. \code{100\_D.png}); el plan del grupo preveía usar entonces la partición oficial y decirlo en la memoria. \\
+Retina Blood Vessel (BD 3) & Entrenamiento auxiliar, previa verificación de duplicados con DRIVE y CHASE\_DB1. & No se ha usado. & El objetivo de segmentación se cumplió solo con FIVES (Dice de test $0{,}892$). Añadirlo obligaba a verificar duplicados y a mezclar anotadores y resoluciones sin necesidad. \\
+DRIVE y CHASE\_DB1 & Test externo (E3), validación del FOV y comparación con la literatura. & Cargadores y comprobaciones listos (notebook 00); E3 sin ejecutar. & Se priorizaron arteria/vena, disco y EyePACS, imprescindibles para las hipótesis clínicas. \pendiente{E3} \\
+EyePACS & $88.702$ imágenes (entrenamiento y test de la competición). & $35.126$ imágenes etiquetadas de la versión redimensionada (\textit{Diabetic Retinopathy (resized)}). & La competición original solo se distribuye en ficheros comprimidos partidos de unos 35\,GB; la versión redimensionada contiene las imágenes etiquetadas listas para usar en Kaggle. \\
+Partición de EyePACS & Un ojo por paciente en la estadística. & Además, partición 70/15/15 \textbf{por paciente}, estratificada por el grado máximo del paciente. & La partición anterior del grupo tenía 8097 pacientes con un ojo en una partición y el otro en otra (fuga de datos). \\
+Datos de arteria/vena & No se especificaban (transferencia desde RRWNet y AutoMorph). El plan del grupo citaba RITE. & \textbf{LES-AV} (22 imágenes, dentro de SMDG). & RITE no está publicado en Kaggle y sus imágenes son las de DRIVE, nuestro test externo; RAV hay que subirlo a mano; LES-AV ya estaba disponible en Kaggle. \\
+Datos de disco óptico & Módulo de disco de AutoMorph; validación a ojo en RITE y DRIVE. & \textbf{SMDG}: unas 3100 máscaras de disco (ORIGA, REFUGE, G1020, PAPILA, Drishti-GS y otros). & Un modelo propio necesita máscaras de disco. SMDG las trae estandarizadas a 512\,px en un único conjunto, y ya se usaba para LES-AV. \\
+\midrule
+\multicolumn{4}{l}{\textbf{Métodos}} \\
+\midrule
+Preprocesado & FOV por umbral del canal rojo y morfología, recorte, FOV a 1024\,px, verde + CLAHE. & Igual, con detalles fijados: umbral $0{,}4 \times$ Otsu recortado a $[8, 30]$, erosión de 5\,px y relleno con la mediana fuera del FOV antes de CLAHE. & Robustez en imágenes oscuras de EyePACS y evitar que el borde brillante del FOV parezca un vaso. \\
+Filtro de calidad & Cinco métricas dentro del FOV. & Las mismas, pero calculadas sobre la imagen \textbf{normalizada}; se guardan las métricas (no solo la decisión) y se comprueba el sesgo por grado de RD. & La nitidez y el contraste dependen de la resolución: el mismo umbral no significaba lo mismo en FIVES (2048\,px) que en EyePACS. \\
+Frangi & $\sigma \in [1, 8]$. & $\sigma$ de 1 a 7 y de 0,5 a 6; normalización por percentil; umbral global o por histéresis; todo elegido en validación. & Dividir por el máximo es frágil (el borde del disco aplasta los vasos) y había que dar a Frangi sus mejores opciones para que la comparación fuera justa. \\
+U-Net de vasos & U-Net estándar y U-Net con codificador ResNet34 y pérdida DiceBCE + clDice. & U-Net estándar (32 filtros base, DiceBCE). La variante ResNet34 está implementada en el código pero no entrenada. & La U-Net estándar ya cumple el objetivo (Dice $0{,}892 \ge 0{,}88$); se dio prioridad a arteria/vena, disco y EyePACS. \\
+Arteria/vena & Transferencia de RRWNet y del módulo A/V de AutoMorph. & U-Net propia de 3 clases que parte de los pesos de la U-Net de vasos. & Reutiliza el mismo preprocesado, escala e inferencia, se controla de principio a fin y se puede evaluar con nuestras métricas. El plan ya la contemplaba si había tiempo. \\
+Coherencia arteria/vena & No prevista. & Posproceso clásico: esqueleto, grafo de segmentos y regularización con la laplaciana. & En FIVES la red cambiaba de clase a mitad de un mismo vaso (cambio de dominio), lo que estropearía los calibres arteriolares y venulares. \\
+Disco óptico & AutoMorph y respaldo clásico (canal rojo suavizado y transformada de Hough). & U-Net propia (FOV a 512\,px) y respaldo clásico (luminancia $L^*$ y convergencia de vasos) con control de plausibilidad. & Misma inferencia y formato que el resto del sistema; el respaldo aprovecha la máscara de vasos, que ya tenemos. \\
+Biomarcadores & Diseño de DM, SOAM, densidad, dimensión fractal, CRAE, CRVE y AVR. & Implementados por Joel e integrados en \code{src/biomarkers.py}; se calculan siempre sobre la imagen normalizada. & Sin cambios de fondo; la integración garantiza que todos los métodos se miden con el mismo código. \\
+Espacio latente (UMAP/PCA) & Proyección conjunta de biomarcadores y representaciones profundas. & No realizado. & Prioridad a los experimentos que responden a las hipótesis; se deja como trabajo futuro. \\
+Riesgo de ictus & Estimación de riesgo microvascular y cerebrovascular. & Solo se modela el grado de RD. & Ninguno de los conjuntos disponibles incluye eventos cardiovasculares o cerebrovasculares. \\
+AutoMorph en EyePACS & Lotes de 250 imágenes. & Notebook de Joel que instala y ejecuta AutoMorph (probado con pocas imágenes). & Pendiente de lanzarlo sobre la misma muestra que nuestro \textit{pipeline}. \pendiente{lotes de AutoMorph} \\
+Aplicación web & Cinco vistas en Streamlit. & \pendiente{estado de la aplicación (Paco, Joel y Jorge)} & --- \\
+\midrule
+\multicolumn{4}{l}{\textbf{Organización}} \\
+\midrule
+Infraestructura & No se describía. & Repositorio en GitHub con ramas y \textit{pull requests}, ejecución en Kaggle (GPU T4) y copias de seguridad en Google Drive. & Trabajo en paralelo de cuatro personas y límites de las sesiones de Kaggle. \\
+Funciones de métricas & \code{metrics.py} de Jorge. & Función provisional \code{seg\_metrics} con la misma firma, usada igual por Frangi y la U-Net. & No bloquear la evaluación mientras se terminaba el módulo de validación. \\
+\end{longtable}
+}
+
+\subsection{Datos previstos que no se han usado y datos nuevos}
+\label{sec:cambios_datos}
+
+\paragraph{Retina Blood Vessel (BD 3).} En la Entrega 1 se asignó como conjunto auxiliar de entrenamiento, condicionado a comprobar que no contenía imágenes de DRIVE o CHASE\_DB1. Al final no se ha incorporado: la U-Net entrenada solo con las 510 imágenes de entrenamiento de FIVES ya supera el objetivo de E1 (Dice $\ge 0{,}88$). Añadir 100 imágenes de otra procedencia habría exigido la verificación de duplicados (para no contaminar el test externo) y habría mezclado criterios de anotación y resoluciones distintos sin una ganancia previsible.
+
+\paragraph{DRIVE y CHASE\_DB1.} Se mantienen como test externo. El notebook 00 ya los carga, comprueba que tienen las máscaras del primer y segundo observador (y el FOV oficial en DRIVE) y los preprocesa a la misma escala que FIVES. La evaluación de generalización (E3) no se ha ejecutado todavía porque se dio prioridad a los bloques sin los cuales no hay biomarcadores (arteria/vena y disco). Las dos copias redundantes de DRIVE siguen descartadas.
+
+\paragraph{EyePACS: versión redimensionada.} La Entrega 1 contaba las $88.702$ imágenes de la competición (entrenamiento y test). En Kaggle la competición solo se distribuye como ficheros comprimidos partidos de unos 35\,GB, poco prácticos en sesiones de 20\,GB de disco. Se usa la versión \textit{Diabetic Retinopathy (resized)}, que contiene las $35.126$ imágenes etiquetadas del conjunto de entrenamiento original con su grado de RD. Es más que suficiente: el análisis clínico usa una muestra equilibrada de 1500 imágenes.
+
+\paragraph{RITE y RAV.} El plan del grupo preveía validar arteria/vena con RITE \cite{hu2013rite}. Se descartó por dos motivos: no está publicado como conjunto de datos de Kaggle, y sus 40 imágenes son las de DRIVE, que es nuestro test externo de vasos (usarlas para arteria/vena no invalida E3, pero complica la trazabilidad). RAV (206 imágenes) es más grande, pero hay que subirlo manualmente. El código de arteria/vena admite las tres fuentes (LES-AV, RITE y RAV) y las detecta solas si se añaden como entrada.
+
+\paragraph{LES-AV, un conjunto nuevo.} LES-AV no aparecía en la Entrega 1. Se encontró dentro de \textbf{SMDG} (\textit{Standardized Multi-Channel Dataset for Glaucoma}) \cite{kiefer2023smdg}, un conjunto ya publicado en Kaggle que unifica 19 conjuntos públicos de glaucoma a 512\,px e incluye, para LES-AV \cite{orlando2018lesav}, una máscara de arterias y otra de venas por imagen. Son solo 22 imágenes, lo que limita el tamaño del test, pero permitió entrenar y evaluar arteria/vena sin depender de descargas manuales.
+
+\paragraph{SMDG para el disco óptico.} Para entrenar un modelo propio de disco hacían falta máscaras de disco. Se valoraron IDRiD \cite{porwal2018idrid} y las copias de ORIGA/REFUGE disponibles en Kaggle, y finalmente se eligió la carpeta \code{optic-disc/} de SMDG: unas 3100 máscaras de ORIGA \cite{zhang2010origa}, REFUGE \cite{orlando2020refuge}, G1020 \cite{bajwa2020g1020}, PAPILA \cite{kovalyk2022papila}, Drishti-GS \cite{sivaswamy2014drishti} y otros, todas a la misma resolución, en un único conjunto que el grupo ya usaba. Adaptar el notebook a su estructura de carpetas sacó a la luz dos errores de emparejamiento que se describen en la sección~\ref{sec:e2_disco}.
+
+\subsection{Modelos propios en lugar de modelos transferidos}
+
+La Entrega 1 proponía usar RRWNet \cite{morano2024} y AutoMorph \cite{zhou2022automorph} para arteria/vena y disco sin reentrenar. Se ha optado por modelos propios porque:
+\begin{itemize}
+    \item \textbf{Reutilizan todo lo construido:} el mismo preprocesado, la misma escala (FOV a 1024\,px), la misma inferencia por ventanas solapadas y los pesos de la U-Net de vasos como punto de partida (\textit{transfer learning} interno). Así las máscaras de vasos, arterias, venas y disco son coherentes entre sí, píxel a píxel.
+    \item \textbf{Son defendibles de principio a fin:} se conoce cada decisión de entrenamiento y se pueden evaluar con las mismas métricas y criterios que el resto del proyecto.
+    \item \textbf{Permiten calcular el AVR sobre los mismos vasos} que el resto de biomarcadores: la red de arteria/vena clasifica los píxeles que detecta la U-Net de vasos.
+\end{itemize}
+AutoMorph se mantiene como referencia externa en EyePACS (experimento E7), tal y como preveía el plan.
+
+\subsection{Lo que no ha hecho falta: la U-Net mejorada}
+
+La Entrega 1 planteaba una ablación entre la U-Net estándar y una U-Net con codificador ResNet34 preentrenado y pérdida clDice. El código la admite (\code{build\_model} acepta la arquitectura \code{smp\_unet} de \code{segmentation\_models\_pytorch}), pero no se ha entrenado: la U-Net estándar ya alcanza un Dice de test de $0{,}892$ y un clDice de $0{,}900$, por encima del objetivo, y el tiempo de GPU se dedicó a los bloques que faltaban. Queda como mejora opcional.
+
+\subsection{Lo que se ha añadido sin estar previsto}
+
+\begin{itemize}
+    \item \textbf{Coherencia arteria/vena} (sección~\ref{sec:e2_coherencia}): posproceso clásico que impone que un vaso no cambia de tipo a lo largo de su recorrido.
+    \item \textbf{Corrección de la partición de EyePACS por paciente} (sección~\ref{sec:e2_datos}).
+    \item \textbf{Normalización de las métricas de calidad} a una escala común (sección~\ref{sec:e2_calidad}).
+    \item \textbf{\textit{Pipeline} integrado} (\code{src/pipeline.py}): una sola llamada lleva de la imagen a los 14 biomarcadores, con exactamente el mismo código para cualquier método de segmentación (sección~\ref{sec:e2_bio}).
+    \item \textbf{Copias de seguridad automáticas en Google Drive} y puntos de control reanudables, para sobrevivir al cierre de las sesiones de Kaggle (sección~\ref{sec:e2_infra}).
+\end{itemize}
+
+\subsection{Lo que se ha aplazado}
+
+\begin{itemize}
+    \item \textbf{Espacio latente (UMAP/PCA)} y clasificadores de tipo perceptrón multicapa: se dejan para el final, después del clasificador básico de E8, porque no son necesarios para contrastar las hipótesis.
+    \item \textbf{Riesgo cerebrovascular (ictus):} no se puede modelar sin etiquetas de eventos; ninguno de los conjuntos disponibles las tiene. El análisis clínico se centra en el grado de RD, que es lo que preguntan $H_3$ y $H_4$.
+    \item \textbf{Generalización externa (E3)} y \textbf{calibración del filtro de calidad (E0)}: el código está listo y falta ejecutarlo.
+\end{itemize}

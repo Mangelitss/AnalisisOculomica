@@ -1,0 +1,39 @@
+% ==============================================================================
+\section{Discusión}
+\label{sec:e2_discusion}
+% ==============================================================================
+
+\subsection{Por qué la IA: lo que ya demuestran los datos}
+
+La Entrega 1 justificaba el uso de aprendizaje profundo por su precisión morfológica, su escalabilidad, su capacidad para separar arterias y venas y su interpretabilidad. Los resultados obtenidos permiten respaldar ya los dos primeros argumentos con cifras:
+\begin{itemize}
+    \item \textbf{Precisión morfológica.} Con el mismo preprocesado, las mismas métricas y todos los parámetros elegidos en validación, la U-Net duplica el Dice de Frangi ($0{,}892$ frente a $0{,}439$) y lo supera en todas las imágenes. La diferencia clave para el proyecto es la conectividad (clDice $0{,}900$ frente a $0{,}405$): los biomarcadores se calculan por segmentos, y un árbol fragmentado multiplica los segmentos cortos y distorsiona la tortuosidad y el calibre. La búsqueda amplia de parámetros de Frangi, sin que ninguna configuración pase de un Dice de validación de 0,459, indica que el límite es del propio método clásico.
+    \item \textbf{Robustez frente a la patología.} La ventaja de la U-Net es mayor precisamente en RD y glaucoma, donde las lesiones confunden a Frangi. Es relevante porque el análisis clínico se hace en retinopatía diabética.
+    \item \textbf{Escalabilidad.} La U-Net procesa una imagen en segundos y el \textit{pipeline} completo, incluidos arteria/vena, disco y biomarcadores, tarda del orden de segundos por imagen, frente a las decenas de minutos de una delineación manual.
+\end{itemize}
+
+\subsection{IA y procesado clásico no son excluyentes}
+
+La coherencia arteria/vena muestra que el procesado clásico sigue siendo útil por encima de una red: la red aporta la evidencia local (el color de cada píxel) y el posproceso aporta una restricción anatómica global que la red no aprende con 14 imágenes de entrenamiento (un vaso no cambia de tipo). El resultado no es más exactitud píxel a píxel, sino vasos coherentes, que es lo que necesita el cálculo del CRAE, del CRVE y del AVR. También se ha visto el límite de esta regularización: con $\lambda$ grande, los errores del grafo se propagan, lo que obliga a elegir $\lambda$ en validación y a preferir valores pequeños.
+
+\subsection{Limitaciones}
+
+\begin{enumerate}
+    \item \textbf{Arteria/vena con muy pocos datos:} 22 imágenes de LES-AV (14/4/4). Las métricas de test son orientativas y no admiten contrastes con significación; la reducción de saltos en FIVES compensa en parte, pero mide coherencia y no corrección. Añadir RAV (206 imágenes) daría un test con más peso.
+    \item \textbf{Cambio de dominio:} la U-Net de vasos se ha entrenado solo con FIVES y la de arteria/vena con LES-AV. Su comportamiento en EyePACS, con cámaras y calidades muy distintas, está por medir (E7 y revisión visual de 50 máscaras); E3 lo medirá en DRIVE y CHASE\_DB1.
+    \item \textbf{Validación de FIVES por imagen:} la copia usada no identifica al paciente, así que la validación puede ser algo optimista; el test oficial no se ve afectado.
+    \item \textbf{Disco óptico partido por imagen:} algunos conjuntos de SMDG incluyen los dos ojos de un mismo paciente.
+    \item \textbf{Máscaras de EyePACS sin referencia manual:} todo el análisis clínico depende de pseudoetiquetas. Por eso es imprescindible la validación de biomarcadores (E4) antes de interpretar E6.
+    \item \textbf{Biomarcadores pendientes de revisar:} el sesgo de $+1$ píxel del calibre (que afecta al AVR) y la dimensión fractal más baja de lo esperado.
+    \item \textbf{Parte clínica sin ejecutar:} las hipótesis $H_2$ a $H_4$ siguen abiertas.
+\end{enumerate}
+
+\subsection{Amenazas a la validez y cómo se han mitigado}
+
+\begin{itemize}
+    \item \textbf{Sesgo de selección de parámetros:} todo se elige en validación; los criterios de éxito se fijaron en la Entrega 1, antes de tener resultados.
+    \item \textbf{Fuga de datos:} test oficial de FIVES intacto; EyePACS partido por paciente; un ojo por paciente en la muestra clínica.
+    \item \textbf{Rival débil:} Frangi recibió una búsqueda de parámetros amplia.
+    \item \textbf{Calidad de imagen como variable de confusión:} el filtro de calidad guarda las métricas y comprueba el sesgo por grado; el notebook 07 registra los descartes por grado.
+    \item \textbf{Comparaciones múltiples y tamaño muestral:} corrección de Holm y tamaño del efecto en E6.
+\end{itemize}

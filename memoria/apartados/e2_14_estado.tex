@@ -1,0 +1,40 @@
+% ==============================================================================
+\section{Estado de los experimentos y de los hitos frente al plan}
+\label{sec:e2_estado}
+% ==============================================================================
+
+\begin{table}[H]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c p{2.4cm} p{2.6cm} p{2.6cm} X}
+\toprule
+\textbf{Exp.} & \textbf{Qué mide} & \textbf{Criterio (Entrega 1)} & \textbf{Estado} & \textbf{Resultado} \\
+\midrule
+$E_0$ & Filtro de calidad frente a etiquetas & AUC $\ge 0{,}80$ & Código listo; sin ejecutar & \pendiente{} \\
+$E_1$ & Segmentación en el test de FIVES & U-Net Dice $\ge 0{,}88$ y mejor que Frangi & \textbf{Hecho} (U-Net estándar y Frangi) & \textbf{Dice $0{,}892$ frente a $0{,}439$; Wilcoxon $p < 10^{-10}$; gana en 200/200}. Faltan AutoMorph y la U-Net mejorada (opcional). \\
+$E_2$ & Segmentación por subgrupos & Identificar modos de fallo & \textbf{Hecho por enfermedad}; falta por calidad & Glaucoma es el peor grupo para ambos métodos; la U-Net gana más donde Frangi sufre más (RD y glaucoma). \\
+$E_3$ & Generalización a DRIVE y CHASE\_DB1 & Dice $\ge 0{,}75$ & Cargadores listos; sin ejecutar & \pendiente{} \\
+$E_4$ & ICC de biomarcadores & ICC $\ge 0{,}75$ & Código de biomarcadores integrado; ICC pendiente (Jorge) & \pendiente{} \\
+$E_5$ & Arteria/vena, disco y AVR & ICC del AVR $\ge 0{,}60$; $> 85\,\%$ de discos & \textbf{A/V hecho en LES-AV} con coherencia; \textbf{disco hecho} (SMDG); AVR pendiente & acc A/V $0{,}898$ ($n = 4$); saltos $-74{,}5\,\%$ en FIVES ($p = 1{,}8 \cdot 10^{-12}$). Disco: Dice mediano 0,957, error de centro 0,037 del radio, 99,4\,\% de discos con error menor que medio radio ($n = 466$). \\
+$E_6$ & Biomarcadores frente a grado de RD & $p < 0{,}05$ corregido & Muestra y \textit{pipeline} listos (notebook 07) & \pendiente{} \\
+$E_7$ & U-Net frente a AutoMorph en EyePACS & Informativo & Notebook de AutoMorph probado & \pendiente{} \\
+$E_8$ & Clasificador de RD & Biomarcadores $>$ azar & Diseño fijado & \pendiente{} \\
+$E_9$ & Interpretabilidad & Cualitativo & Diseño fijado & \pendiente{} \\
+\bottomrule
+\end{tabularx}
+\caption{Estado de los experimentos $E_0$--$E_9$ definidos en la Entrega 1 (Tabla~\ref{tab:experimentos}).}
+\label{tab:estado_exp}
+\end{table}
+
+\subsection{Hitos}
+
+\begin{itemize}
+    \item \textbf{Hito 1} (U-Net con Dice de validación $\ge 0{,}85$): \textbf{superado} con 0,924.
+    \item \textbf{Hito 2:} U-Net con Dice de test $\ge 0{,}88$ \textbf{cumplido} con la U-Net estándar, sin necesidad de ResNet34; arteria/vena con modelo propio \textbf{hecho}; disco óptico preparado y pendiente de su entrenamiento definitivo; \code{predict\_vessels} disponible y pesos de vasos en un conjunto de datos privado de Kaggle (falta compartirlo con el resto del grupo, junto con los de arteria/vena y disco).
+    \item \textbf{Hitos 3 y 4} (EyePACS completo, E6, E7, clasificador y Grad-CAM): código del primer paso terminado; ejecución pendiente.
+\end{itemize}
+
+\subsection{Qué no se recorta}
+
+El plan fijaba que nunca se recortarían la comparación con Frangi (E1, \textbf{hecha}), la validación de biomarcadores (E4), el análisis de EyePACS (E6) y una aplicación mínima con la página de análisis de imagen. Las tres últimas son la prioridad del trabajo restante, por delante de la ablación de la U-Net, el espacio latente y la combinación CNN + biomarcadores.

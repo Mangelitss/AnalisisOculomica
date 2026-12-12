@@ -1,0 +1,48 @@
+% ==============================================================================
+\section{Decisiones de diseño y su justificación}
+\label{sec:e2_decisiones}
+% ==============================================================================
+
+Esta sección reúne las decisiones técnicas tomadas durante el desarrollo, con el motivo de cada una.
+
+\subsection{Datos y evaluación}
+\begin{enumerate}
+    \item \textbf{Normalizar el tamaño por el diámetro del FOV (1024\,px)} y no por el tamaño de la imagen: los vasos tienen el mismo grosor en píxeles en todos los conjuntos, de modo que un modelo entrenado en FIVES puede aplicarse a EyePACS o DRIVE y los biomarcadores en píxeles son comparables.
+    \item \textbf{Métricas siempre dentro del FOV:} fuera del FOV todo es fondo y se acierta trivialmente; incluirlo inflaría especificidad y exactitud.
+    \item \textbf{La exactitud no es una métrica principal:} con alrededor de un 10\,\% de vaso, clasificar todo como fondo da cerca de 0,90. Frangi tiene una exactitud de 0,908 con un Dice de 0,439.
+    \item \textbf{Elegir todo en validación, nunca en test:} el umbral de la U-Net (0,49), la normalización, las escalas y el umbral de Frangi, y el $\lambda$ de la coherencia arteria/vena. Elegirlos en test inflaría el resultado final.
+    \item \textbf{Partición de EyePACS por paciente,} estratificada por el grado máximo del paciente: los dos ojos de una persona no son independientes.
+    \item \textbf{Un ojo por paciente en la muestra clínica,} elegido al azar con semilla fija.
+    \item \textbf{Prueba de Wilcoxon pareada} para comparar métodos: las mismas imágenes con los dos métodos y diferencias por imagen no normales.
+    \item \textbf{Formato largo} en todos los resultados: un solo formato para todos los métodos y métricas.
+\end{enumerate}
+
+\subsection{Frangi}
+\begin{enumerate}[resume]
+    \item \textbf{Dar a Frangi sus mejores opciones} (percentil, histéresis, escalas finas) antes de compararlo: evita la crítica de rival débil y hace más creíble la conclusión de $H_1$.
+    \item \textbf{Normalizar por percentil y no por el máximo:} un único pico (el borde del disco) no debe decidir la escala de todos los vasos.
+\end{enumerate}
+
+\subsection{Modelos}
+\begin{enumerate}[resume]
+    \item \textbf{U-Net estándar con 32 filtros base:} rinde casi igual que variantes más complejas y cabe en la T4 con lotes de 8.
+    \item \textbf{Pérdida DiceBCE:} la BCE estabiliza el entrenamiento y el Dice combate el desequilibrio entre vaso y fondo.
+    \item \textbf{Ventanas solapadas con peso gaussiano} en inferencia: sin solapamiento aparecen discontinuidades en los bordes de las teselas.
+    \item \textbf{Volver a la mejor época al parar:} la última época no es la mejor.
+    \item \textbf{RGB para arteria/vena y sin cambiar el tono en el aumento de datos:} el color es la pista principal para distinguir arterias de venas.
+    \item \textbf{Aprendizaje por transferencia desde la U-Net de vasos} para arteria/vena y disco: con 14 imágenes de arteria/vena, empezar de cero sería mucho peor.
+    \item \textbf{Ignorar cruces y dudosos} en la pérdida y en las métricas de arteria/vena: no tienen una única respuesta correcta.
+    \item \textbf{\code{acc\_av} sobre los vasos manuales} además del Dice: separa ``¿clasifica bien arteria y vena?'' de ``¿detecta el vaso?''.
+    \item \textbf{Arteria/vena sobre los vasos de la U-Net de vasos:} todos los biomarcadores, incluido el AVR, salen de la misma máscara.
+    \item \textbf{Coherencia arteria/vena como posproceso sin reentrenar:} aplica conocimiento anatómico (un vaso no cambia de tipo) con técnicas clásicas (esqueleto, grafo, laplaciana), es barata y se activa o desactiva con un parámetro.
+    \item \textbf{Disco a 512\,px de FOV con control de plausibilidad y respaldo clásico:} el disco es grande; si la red falla, el sistema sigue dando una estimación razonable y deja constancia de qué método se usó.
+\end{enumerate}
+
+\subsection{Ingeniería}
+\begin{enumerate}[resume]
+    \item \textbf{Guardar probabilidades y métricas intermedias} (\code{.npy}, métricas de calidad): permite recalibrar umbrales sin repetir lo costoso.
+    \item \textbf{Un único \textit{pipeline} para todos los métodos:} los biomarcadores de la U-Net, Frangi, AutoMorph o la máscara manual se calculan con el mismo código y la misma escala.
+    \item \textbf{Puntos de control reanudables, escritura atómica y copias en Drive:} las sesiones de Kaggle se cortan; nada debe perderse.
+    \item \textbf{Pesos fuera de git, en conjuntos de datos de Kaggle; credenciales solo en los \textit{Secrets}.}
+    \item \textbf{Mensajes de error explícitos} cuando falta una entrada (por ejemplo, ``no encuentro \code{src/}''): convierten un fallo en un diagnóstico inmediato.
+\end{enumerate}

@@ -1,0 +1,82 @@
+% ==============================================================================
+\section{Disco óptico}
+\label{sec:e2_disco}
+% ==============================================================================
+
+El disco óptico es imprescindible para el AVR: según el protocolo de Knudtson \cite{knudtson2003}, los calibres se miden en la \textbf{zona B}, un anillo de 0,5 a 1 diámetro de disco desde el borde del disco, es decir, \textbf{de $2r$ a $3r$ desde el centro} siendo $r$ el radio (función \code{disc\_zone}). Si el disco está mal localizado, el AVR se mide en el sitio equivocado. Este bloque (notebook 05, clase \code{DiscSegmenter} de \code{src/av\_disc.py}, bloque de Mangel) sustituye el módulo de disco de AutoMorph previsto en la Entrega 1 por una U-Net propia con respaldo clásico.
+
+\subsection{Modelo}
+
+\begin{itemize}
+    \item \textbf{Arquitectura:} la misma U-Net de la segmentación de vasos (\code{src.segmentation.UNet}), con entrada RGB (3 canales) y una salida (disco sí/no). Si están disponibles los pesos de vasos, se copian las capas con la misma forma (la red ya sabe ``leer'' retinas); si no, empieza de cero, lo que también funciona porque el disco es una estructura muy visible.
+    \item \textbf{Escala:} \code{preprocess(size=512)}: el FOV se normaliza a 512\,px en lugar de 1024. El disco es grande, así que no hace falta más resolución, y con 512\,px la red ve la imagen entera de una vez (relleno negro si no es cuadrada), sin ventanas.
+    \item \textbf{Aumento de datos:} volteo horizontal (convierte un ojo derecho en uno izquierdo y el disco cambia de lado, así la red no aprende que el disco está siempre a un lado), rotaciones pequeñas y cambios de brillo, contraste, gamma y color, porque cada conjunto de SMDG viene de una cámara distinta.
+    \item \textbf{Entrenamiento:} pérdida Dice + BCE (el disco ocupa en torno al 1\,\% de la imagen, y el Dice evita que la red aprenda a decir ``fondo'' en todas partes), Adam, AMP y parada temprana con el Dice medio por imagen en validación. Hasta 150 épocas con paciencia 25 (detenido a mano en la época 11; véanse los resultados).
+\end{itemize}
+
+\subsection{Plausibilidad y respaldo clásico}
+
+\paragraph{Control de plausibilidad.} En las máscaras de entrenamiento se mide el cociente entre el diámetro del disco y el diámetro del FOV, y se guarda en el punto de control su valor típico y su rango aceptable. En inferencia, la máscara predicha se ajusta a un círculo (\code{fit\_disc}: centroide y radio equivalente al área) y, si su tamaño queda fuera de ese rango o la red no detecta nada, se recurre al método clásico. El campo \code{method} del resultado indica qué se ha usado (\code{unet}, \code{clasico} o \code{unet\_vacio}).
+
+\paragraph{Respaldo clásico} (\code{disc\_classic}). El disco es la zona más brillante de la retina y el punto del que salen los grandes vasos:
+\begin{enumerate}
+    \item Se normaliza la imagen como en \code{preprocess()}.
+    \item \textbf{Brillo:} canal $L^*$ del espacio CIELAB, suavizado con una gaussiana del tamaño del disco.
+    \item \textbf{Convergencia de vasos:} si se dispone de la máscara de vasos, su densidad suavizada, porque los grandes vasos entran y salen por el disco. Se combina con el brillo a partes iguales (peso 0,5).
+    \item El centro es el máximo de la combinación dentro del FOV erosionado (el disco no puede estar en el borde) y el radio es el típico medido en entrenamiento.
+\end{enumerate}
+Respecto a la Entrega 1 (canal rojo suavizado y transformada de Hough), este respaldo aprovecha la máscara de vasos, que el sistema ya calcula, y no depende de que el borde del disco tenga un contorno circular nítido.
+
+\paragraph{Interfaz.} \code{predict\_disc(img, vessel\_mask=None)} devuelve la máscara, el centro $(x, y)$, el radio, el diámetro, la probabilidad, el FOV y el método. El diámetro se añadió en esta entrega para que encaje directamente con la función \code{avr} de Joel, que recibe el centro y el diámetro del disco.
+
+\subsection{Datos y problemas encontrados al prepararlos}
+
+El notebook busca solo, en las entradas de Kaggle, carpetas de máscaras de disco (nombre con \code{disc}, \code{optic} u \code{OD}; se descartan las versiones recortadas al disco, porque la red tiene que aprender a \textit{encontrarlo} en la foto entera, y las carpetas solo de copa) y empareja cada máscara con su imagen por el nombre. Entiende máscaras de fondo blanco al estilo REFUGE (255 fondo, 128 disco, 0 copa) y de fondo negro. Al adaptarlo a SMDG aparecieron tres problemas:
+
+\begin{enumerate}
+    \item \textbf{Emparejamiento con la máscara de la copa.} La regla ``la imagen es el fichero con el mismo nombre y la ruta más corta'' elegía \code{optic-cup/X.png} (otra máscara) en lugar de la foto \code{full-fundus/X.png}. Se corrigió excluyendo como candidatas a imagen las carpetas de copa, vasos, arterias, venas, OCT y máscaras.
+    \item \textbf{Carpetas OCT tomadas como máscaras de disco.} Las carpetas \code{spectral-oct*} contienen la palabra ``disc'' en algunos nombres y se tomaban como máscaras. Se excluyen explícitamente.
+    \item \textbf{División por cero con FOV vacío.} En la ejecución en Kaggle, la celda que mide el cociente disco/FOV falló con \code{ZeroDivisionError}: en algunas imágenes de SMDG (muy oscuras) no se detecta la retina y el diámetro del FOV es 0. Ahora esas imágenes se descartan y se cuentan en el mensaje de imágenes descartadas.
+\end{enumerate}
+
+Además, el origen de cada imagen se toma del prefijo del nombre de fichero (\code{ORIGA}, \code{REFUGE1-TRAIN}, \dots) en lugar del nombre del conjunto de Kaggle, de modo que la partición se estratifica por conjunto real y los resultados se pueden dar por fuente. El emparejamiento corregido se comprobó en local con un árbol de carpetas que reproduce la estructura de SMDG.
+
+\subsection{Evaluación prevista}
+
+Por imagen, a tamaño original, comparando la U-Net sola, el método clásico solo y la combinación final (U-Net y, si no es plausible, clásico):
+\begin{itemize}
+    \item \textbf{Dice e IoU} con la máscara manual.
+    \item \textbf{Error del centro} relativo al radio real: $e_c = \lVert \mathbf{c}_{\text{pred}} - \mathbf{c}_{\text{real}} \rVert / r_{\text{real}}$. Es lo que más importa para colocar bien la zona B: un 0,2 significa que el centro se desvía un 20\,\% del radio.
+    \item \textbf{Error relativo del radio:} $e_r = |r_{\text{pred}} - r_{\text{real}}| / r_{\text{real}}$.
+    \item \textbf{Aplicación a FIVES y a una muestra de EyePACS}, dibujando el disco y la zona B, y contando cuántas veces hace falta el respaldo clásico. Si son muchas, la U-Net no generaliza bien a esa cámara.
+\end{itemize}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Método} & \textbf{Dice} & \textbf{IoU} & \textbf{Error centro} & \textbf{Error radio} \\
+\midrule
+U-Net (sin respaldo) & 0,957 & 0,917 & 0,037 & 0,030 \\
+Clásico & 0,849 & 0,738 & 0,151 & 0,081 \\
+\textbf{Combinación final} & \textbf{0,957} & \textbf{0,917} & \textbf{0,037} & \textbf{0,030} \\
+\bottomrule
+\end{tabular}
+\caption{Disco óptico en el test de SMDG (466 imágenes; medianas por imagen, \texttt{results/disc\_test.csv}). Errores de centro y radio relativos al radio real.}
+\label{tab:disco_test}
+\end{table}
+
+\subsection{Resultados}
+
+La partición de SMDG quedó en 2172 imágenes de entrenamiento, 465 de validación y 466 de test (3103 en total), de ocho fuentes: G1020, ORIGA, PAPILA, REFUGE (entrenamiento y validación), Drishti-GS (entrenamiento y test) y CRFO-v4. Por falta de tiempo, el entrenamiento se detuvo a mano en la época 11, con un Dice de validación de 0,941 que ya no mejoraba de forma apreciable, y se usó el mejor punto de control (época 10).
+
+\begin{itemize}
+    \item \textbf{La U-Net localiza el disco con mucha precisión:} Dice mediano 0,957 (media 0,941) y el centro se desvía de mediana un 3,7\,\% del radio. El 98,1\,\% de las imágenes de test tiene un error de centro menor que un cuarto del radio, y el 99,4\,\% menor que medio radio; solo 3 de 466 imágenes bajan de un Dice de 0,5.
+    \item \textbf{El método clásico es claramente peor} (Dice 0,849, error de centro 0,151) pero razonable como respaldo.
+    \item \textbf{El respaldo no se activó en el test:} la combinación final coincide con la U-Net en la mediana, porque la U-Net dio una predicción plausible en todas las imágenes.
+    \item \textbf{Rendimiento homogéneo entre fuentes:} el Dice mediano por fuente va de 0,948 (G1020) a 0,978 (Drishti-GS).
+    \item \textbf{Criterio del plan para E5} ($> 85\,\%$ de discos bien localizados): \textbf{cumplido} con holgura si se toma como bien localizado un error de centro menor que medio radio.
+\end{itemize}
+
+\pendiente{porcentaje de uso del respaldo clásico en EyePACS y figuras de la sección 10 del notebook}
