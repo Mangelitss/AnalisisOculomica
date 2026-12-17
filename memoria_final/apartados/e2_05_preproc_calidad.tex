@@ -1,0 +1,67 @@
+% ==============================================================================
+\section{Preprocesado común}
+\label{sec:e2_preproc}
+% ==============================================================================
+
+Todos los métodos (Frangi, U-Net de vasos, U-Net de arteria/vena, disco y filtro de calidad) usan el mismo preprocesado, implementado en \code{src/preprocess.py} (bloque de Paco). Es la base para que las comparaciones sean justas y para que un modelo entrenado en un conjunto se pueda aplicar a otro.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm} p{2.1cm} X X}
+\toprule
+\textbf{Paso} & \textbf{Función} & \textbf{Cómo} & \textbf{Por qué} \\
+\midrule
+Campo de visión (FOV) & \code{fov\_mask} & Umbral sobre el canal rojo igual a $0{,}4\times$ el umbral de Otsu \cite{otsu1979}, recortado al intervalo $[8, 30]$; componente conexa más grande; relleno de agujeros; erosión de 5\,px con un disco. & La retina es rojiza y el fondo casi negro. El umbral adaptativo funciona con las imágenes oscuras de EyePACS; la erosión quita el borde brillante del FOV, que si no aparecería como un vaso. \\
+Recorte & \code{crop\_to\_fov} & Rectángulo mínimo que contiene el FOV; devuelve el \code{bbox}. & Mismo encuadre entre cámaras; permite deshacer el recorte. \\
+Normalización de tamaño & \code{crop\_resize} & Reescala para que el diámetro del FOV mida 1024\,px (\code{INTER\_AREA} al reducir, \code{INTER\_LINEAR} al ampliar); devuelve la escala. & Un vaso tiene el mismo grosor en píxeles en FIVES (2048), EyePACS ($\sim$1024) o DRIVE (565): los modelos y los biomarcadores en píxeles son comparables entre conjuntos. \\
+Contraste & \code{green\_clahe} & Canal verde + CLAHE \cite{zuiderveld1994} (\code{clipLimit} 2,0, rejilla $8 \times 8$). Fuera del FOV se rellena con la mediana del FOV antes de CLAHE y se pone a 0 después. & La hemoglobina absorbe el verde y los vasos tienen ahí más contraste; CLAHE corrige la iluminación desigual; el relleno evita que el borde negro distorsione los histogramas locales. \\
+Todo junto & \code{preprocess} & Devuelve la imagen RGB recortada y reescalada, el verde con CLAHE, el FOV, el \code{bbox} y la escala. & La red de vasos usa el verde con CLAHE; las de arteria/vena y disco usan el RGB, porque el color importa. \\
+\bottomrule
+\end{tabularx}
+\caption{Pasos del preprocesado común (\texttt{src/preprocess.py}).}
+\label{tab:preproc}
+\end{table}
+
+\paragraph{Vuelta al tamaño original.} La función \code{segmentation.to\_original} reescala cualquier mapa de probabilidad al tamaño del recorte y lo pega en su \code{bbox}. Todas las predicciones se devuelven al tamaño original de la imagen, de modo que coinciden píxel a píxel con la máscara manual y las métricas se calculan a la resolución de la anotación. La única excepción deliberada es el cálculo de biomarcadores, que se hace a la escala normalizada (sección~\ref{sec:e2_bio}).
+
+\paragraph{Comprobación visual.} El notebook 00 muestra una imagen de cada conjunto con su máscara manual y el resultado de \code{preprocess()}: en todos los conjuntos la retina queda del mismo tamaño, que es lo que permite usar el mismo modelo (véase también la Figura~\ref{fig:datasets_sample}).
+
+% ==============================================================================
+\section{Filtro de calidad}
+\label{sec:e2_calidad}
+% ==============================================================================
+
+El filtro de calidad (\code{src/quality.py} y notebook 00b, bloque de Paco) descarta retinografías que no se pueden analizar: muy oscuras o quemadas, con poco contraste, desenfocadas, saturadas o con la retina incompleta.
+
+\subsection{Métricas y umbrales}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l X l l}
+\toprule
+\textbf{Métrica} & \textbf{Definición} & \textbf{Detecta} & \textbf{Umbral por defecto} \\
+\midrule
+\code{brillo} & Media del canal verde en el FOV & Muy oscura o quemada & $< 25$ o $> 215$ \\
+\code{contraste} & Desviación típica del verde en el FOV & Imagen ``lavada'' & $< 12$ \\
+\code{nitidez} & Varianza del laplaciano en el FOV erosionado & Desenfoque & $< 15$ \\
+\code{saturacion} & Fracción de píxeles casi negros ($\le 5$) o quemados ($\ge 250$) & Saturación & $> 0{,}25$ \\
+\code{fov\_frac} & Fracción de la foto ocupada por la retina (imagen original) & Retina incompleta & $< 0{,}35$ \\
+\bottomrule
+\end{tabularx}
+\caption{Métricas del filtro de calidad y umbrales por defecto.}
+\label{tab:calidad}
+\end{table}
+
+\subsection{Cambio respecto a la versión inicial: escala común}
+
+En la primera versión las métricas se calculaban sobre la imagen original. La nitidez (varianza del laplaciano) y el contraste dependen de la resolución: el mismo umbral no significaba lo mismo en FIVES ($2048$\,px) que en EyePACS ($\sim$1024\,px). Ahora todas, salvo \code{fov\_frac}, se calculan sobre la imagen \textbf{normalizada} (FOV de 1024\,px), igual que la entrada de los modelos, y un mismo umbral vale para todos los conjuntos.
+
+\subsection{Diseño y funcionamiento en el \textit{pipeline}}
+
+\begin{enumerate}
+    \item Calcula las métricas de calidad en paralelo y \textbf{guarda las métricas, no solo la decisión}: así se pueden reevaluar umbrales sin volver a leer las imágenes (\code{reasons\_from\_metrics}).
+    \item Permite calibrar el umbral óptimo mediante el índice de Youden \cite{youden1950} cuando se dispone de etiquetas de referencia y genera galerías visuales de imágenes aceptadas y rechazadas por motivo.
+    \item \textbf{Control de sesgo en EyePACS:} al construir la muestra equilibrada de 1500 imágenes (notebook 07), se recorren los pacientes de cada grado de RD hasta reunir 300 imágenes válidas por grado, registrando las métricas y motivos de descarte de cada imagen evaluada para auditar posibles sesgos por severidad clínica.
+\end{enumerate}

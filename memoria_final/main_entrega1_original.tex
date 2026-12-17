@@ -1,0 +1,462 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+
+% Macro para remarcar todos los cambios y ampliaciones solicitados por el profesor.
+% Para generar la versión definitiva sin marcas de color, sustituir por: \newcommand{\cambio}[1]{#1}
+\newcommand{\cambio}[1]{\textcolor{blue!75!black}{#1}}
+
+\title{\textbf{Oculómica: Extracción de parámetros vasculares y riesgo microvascular}\\
+\large Entrega 1: Análisis, especificación y diseño metodológico}
+\author{Miguel Ángel Amorós, Joel Gomaríz, Jorge Viudes y Francisco Vivancos}
+\date{18 de noviembre de 2026}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+% ==============================================================================
+\section{Introducción y contexto clínico}
+% ==============================================================================
+
+\cambio{El presente proyecto aborda el análisis cuantitativo automatizado de la microvasculatura retiniana a partir de retinografías en color de fondo de ojo. El propósito central consiste en desarrollar un flujo computacional capaz de segmentar el árbol vascular, discriminar entre arteriolas y vénulas, localizar el disco óptico y extraer biomarcadores morfológicos clave: la relación de calibre arteriovenoso (AVR, \textit{Arteriovenous Ratio}), la tortuosidad vascular, la densidad vascular y la dimensión fractal.}
+
+\cambio{Desde una perspectiva fisiopatológica y clínica, la retina constituye la única ventana anatómica del cuerpo humano que permite observar directamente, de forma rápida y completamente no invasiva, la microcirculación \textit{in vivo}. Este paradigma científico, denominado \textit{oculómica}, aprovecha la estrecha homología embriológica, anatómica y funcional existente entre los vasos retinianos y la microvasculatura cerebral y coronaria para inferir el estado cardiovascular y metabólico sistémico del paciente.}
+
+\cambio{Diversos estudios epidemiológicos a gran escala demuestran que las alteraciones estructurales y geométricas en la red vascular retiniana preceden y se correlacionan significativamente con eventos cardiovasculares y cerebrovasculares mayores:}
+\begin{itemize}
+    \item \cambio{\textbf{Remodelado del calibre vascular (AVR):} La hipertensión arterial crónica, la arteriosclerosis y la disfunción endotelial inducen vasoconstricción arteriolar generalizada (estrechamiento del calibre arterial) acompañada de dilatación venular asociada a procesos inflamatorios sistémicos e hipoxia tisular. Un metaanálisis de datos individuales con más de 10.000 participantes demostró que un AVR reducido constituye un predictor independiente del desarrollo futuro de hipertensión arterial \cite{ding2014}. Asimismo, revisiones sistemáticas posteriores vinculan el estrechamiento arteriolar y el ensanchamiento venular con un incremento significativo en la incidencia de cardiopatía isquémica, insuficiencia cardíaca e ictus isquémico \cite{guo2020}.}
+    \item \cambio{\textbf{Tortuosidad vascular:} En condiciones fisiológicas normales, los vasos sanguíneos siguen trayectorias suavemente curvadas que optimizan la hemodinámica y minimizan el coste energético del flujo laminar. Sin embargo, el estrés mecánico parietal, la hipertensión sostenida, la rigidez arterial y la isquemia retiniana crónica (característica de la retinopatía diabética) provocan una elongación longitudinal y una deformación helicoidal o sinusoidal de los vasos. Clínicamente, el aumento de la tortuosidad vascular se asocia con retinopatía hipertensiva, progresión de la retinopatía diabética, neuropatía periférica y mayor riesgo de accidente cerebrovascular.}
+    \item \cambio{\textbf{Rarefacción y complejidad fractal:} La pérdida de capilares periféricos (rarefacción microvascular) reduce la densidad vascular y disminuye la dimensión fractal del árbol retiniano, reflejando un deterioro temprano de la perfusión tisular.}
+\end{itemize}
+
+\cambio{Tradicionalmente, la cuantificación de estos biomarcadores se lleva a cabo mediante delineación manual o semiautomática por parte de especialistas en centros de lectura oftalmológica. Este procedimiento requiere decenas de minutos por imagen, resulta inviable para programas de cribado poblacional y está sujeto a una elevada variabilidad interobservador. Por ello, la incorporación de modelos de aprendizaje profundo (\textit{Deep Learning}) permite estandarizar, escalar y objetivar la extracción de biomarcadores retinianos.}
+
+\cambio{\subsection{Pregunta de investigación e hipótesis de trabajo}
+El proyecto se articula en torno a la siguiente pregunta de investigación: \textit{¿Los biomarcadores vasculares (tortuosidad, AVR, densidad y dimensión fractal), medidos automáticamente mediante inteligencia artificial, varían significativamente con la gravedad de la retinopatía diabética y aportan información interpretable para su clasificación y estratificación de riesgo?}}
+
+\cambio{A partir de esta cuestión se formulan cuatro hipótesis experimentales contrastables:}
+\begin{itemize}
+    \item \cambio{\textbf{Hipótesis 1 ($H_1$):} Una red neuronal convolucional tipo U-Net segmenta el árbol vascular retiniano con mayor precisión que un método clásico de procesamiento digital de imagen (filtro multiescala de Frangi), y dicha mejora se traduce en una estimación significativamente más fiel de los biomarcadores morfológicos.}
+    \item \cambio{\textbf{Hipótesis 2 ($H_2$):} Los biomarcadores vasculares calculados automáticamente sobre las máscaras predichas por la red neuronal presentan un grado de acuerdo absoluto bueno o excelente respecto a los obtenidos sobre las segmentaciones manuales de expertos (coeficiente de correlación intraclase $\text{ICC} \ge 0{,}75$).}
+    \item \cambio{\textbf{Hipótesis 3 ($H_3$):} La tortuosidad vascular y/o el índice AVR exhiben diferencias estadísticamente significativas a través de los distintos estadios clínicos de severidad de la retinopatía diabética (grados 0 a 4) en una cohorte poblacional extensa (EyePACS).}
+    \item \cambio{\textbf{Hipótesis 4 ($H_4$):} Un modelo clasificador entrenado exclusivamente con biomarcadores vasculares explícitos predice la presencia de retinopatía diabética referible por encima del azar, y su combinación con representaciones profundas extraídas mediante redes convolucionales mejora la capacidad predictiva aportando interpretabilidad clínica.}
+\end{itemize}
+
+\cambio{\subsection{Justificación del uso de Inteligencia Artificial}
+La adopción de técnicas de aprendizaje profundo frente a algoritmos clásicos de visión artificial se fundamenta en cuatro pilares técnicos y experimentales:}
+\begin{enumerate}
+    \item \cambio{\textbf{Precisión morfológica:} Los filtros clásicos basados en derivadas locales (como el filtro de Frangi) tienden a perder capilares finos de bajo contraste y generan falsos positivos en el borde del disco óptico, exudados duros y microhemorragias, lo que introduce un sesgo sistemático en el cálculo de la tortuosidad y el calibre.}
+    \item \cambio{\textbf{Escalabilidad poblacional:} Mientras que la anotación manual de una retinografía requiere más de una hora de trabajo experto, un modelo neuronal entrenado procesa miles de imágenes en pocos minutos, dotando al estudio clínico de potencia estadística suficiente.}
+    \item \cambio{\textbf{Diferenciación arteriovenosa y localización anatómica:} La separación fiable entre arterias y venas exige integrar simultáneamente información cromática local, calibre relativo y conectividad topológica global del árbol vascular, una tarea en la que las redes profundas superan ampliamente a las reglas heurísticas.}
+    \item \cambio{\textbf{Predicción e interpretabilidad:} El acoplamiento de biomarcadores morfológicos explícitos con mapas de activación visual (\textit{Grad-CAM}) y análisis en espacios latentes permite auditar qué estructuras vasculares sustentan cada predicción clínica.}
+\end{enumerate}
+
+% ==============================================================================
+\section{Objetivos}
+% ==============================================================================
+
+\subsection{Objetivo general}
+Desarrollar un sistema integral automatizado que, a partir de una retinografía en color, evalúe la calidad de la imagen, segmente el árbol vascular, discrimine entre arterias y venas, localice el disco óptico y cuantifique el AVR y la tortuosidad, con el fin de \cambio{construir representaciones clínicas en espacio latente y evaluar} su asociación con indicadores de riesgo microvascular y cardiovascular.
+
+\subsection{Objetivos específicos}
+\begin{enumerate}
+    \item \cambio{Recopilar, auditar y estandarizar} bases de datos públicas de retinografías asegurando la ausencia de fuga de datos (\textit{data leakage}) entre particiones.
+    \item \cambio{Implementar un módulo de preprocesamiento y control automatizado de calidad} (extracción del campo de visión o FOV, recorte espacial, realce de contraste mediante canal verde y CLAHE, y normalización de escala).
+    \item \cambio{Implementar un método clásico de referencia basado en el filtro de Frangi para establecer una línea base (\textit{baseline}) cuantitativa.}
+    \item Entrenar y evaluar modelos de segmentación vascular basados en arquitecturas U-Net (estándar y con codificador preentrenado) mediante métricas de solapamiento y conectividad (Dice, IoU, sensibilidad, especificidad y \textit{clDice}).
+    \item \cambio{Implementar la segmentación y clasificación arteriovenosa (A/V) y la detección del disco óptico mediante aprendizaje por transferencia (\textit{transfer learning}).}
+    \item Cuantificar los biomarcadores vasculares (tortuosidad DM y SOAM, densidad vascular, dimensión fractal, CRAE, CRVE y AVR) a partir de la esqueletización morfológica.
+    \item \cambio{Validar la fiabilidad métrica de los biomarcadores mediante análisis de concordancia absoluta (ICC) y gráficos de Bland-Altman frente a las anotaciones manuales.}
+    \item \cambio{Aplicar el sistema a una cohorte clínica extensa (EyePACS) para analizar la evolución de los biomarcadores según el grado de retinopatía diabética, entrenar clasificadores de riesgo (incluyendo proyección en espacio latente) y desplegar una aplicación web interactiva de demostración.}
+\end{enumerate}
+
+% ==============================================================================
+\section{Estado del arte}
+% ==============================================================================
+
+\subsection{Proyectos y herramientas de referencia}
+En la literatura científica reciente destacan diversas propuestas orientadas a la cuantificación automatizada de la morfología vascular retiniana:
+\begin{itemize}
+    \item \textbf{AutoMorph \cite{zhou2022automorph}:} \cambio{Es una plataforma integral de código abierto desarrollada en el \textit{University College London} (UCL) que automatiza el análisis morfométrico retiniano mediante un flujo secuencial en cuatro módulos independientes: (1) \textit{Preprocesamiento}, donde se detecta y recorta el fondo negro exterior al campo de visión (FOV) y se normaliza el tamaño de la imagen; (2) \textit{Evaluación de calidad}, ejecutada mediante un clasificador convolucional basado en EfficientNet entrenado sobre EyeQ \cite{fu2019} que descarta retinografías desenfocadas, mal iluminadas o con artefactos severos; (3) \textit{Segmentación semántica}, que emplea un conjunto (\textit{ensemble}) de redes neuronales para extraer simultáneamente el árbol vascular binario, la clasificación en arterias y venas, y la máscara del disco óptico; y (4) \textit{Cuantificación morfológica}, que calcula biomarcadores estandarizados como el calibre equivalente (CRAE, CRVE, AVR), distintas métricas de tortuosidad, la densidad vascular y la dimensión fractal. Este diseño modular constituye la referencia arquitectónica principal para estructurar nuestro sistema.}
+    \item \textbf{Cálculo automático de AVR y tortuosidad \cite{arxiv2301}:} \cambio{Propone un flujo automatizado que localiza el disco óptico, identifica los seis troncos arteriolares y venulares de mayor calibre en la región peripapilar y aplica las ecuaciones revisadas de Knudtson para estimar el AVR junto con índices de curvatura.}
+    \item \textbf{Análisis de tortuosidad en FIVES \cite{fives_tort}:} \cambio{Implementa una arquitectura U-Net con codificador ResNet34 sobre el conjunto de datos FIVES alcanzando un coeficiente Dice de $0{,}908$ en segmentación binaria y evaluando la correlación entre métricas de tortuosidad (especialmente SOAM) y distintas patologías oculares, sin abordar la separación arteriovenosa.}
+    \item \textbf{Girard et al. \cite{girard2019}:} Abordan la segmentación y clasificación arteriovenosa de forma conjunta mediante una red neuronal de tipo codificador-decodificador con tres canales de salida (fondo, arteria y vena), propagando posteriormente las probabilidades a través de la estructura de grafo del árbol vascular para resolver ambigüedades en los cruces y calcular el AVR.
+    \item \textbf{RETFound \cite{zhou2023retfound}:} Modelo fundacional basado en \textit{Vision Transformers} preentrenado mediante aprendizaje autosupervisado sobre $1{,}6$ millones de retinografías. Demuestra una notable capacidad de generalización para predecir eventos sistémicos (como infarto de miocardio o ictus), pero su elevado número de parámetros y requerimientos de memoria GPU lo hacen inviable para los recursos computacionales disponibles en este proyecto.
+\end{itemize}
+
+\subsection{Fundamentos de redes neuronales y segmentación vascular}
+\cambio{Históricamente, la segmentación de vasos retinianos se abordó mediante técnicas clásicas de procesamiento digital de imagen, como los filtros multiescala de realce tubular basados en los autovalores de la matriz Hessiana (filtro de Frangi \cite{frangi1998}) o transformaciones morfológicas (\textit{top-hat}). Posteriormente surgieron enfoques de aprendizaje automático supervisado basados en la extracción manual de vectores de características (intensidad, gradientes, respuestas de filtros de Gabor) combinados con clasificadores estadísticos como $k$-NN en DRIVE \cite{staal2004} o conjuntos de árboles de decisión en CHASE\_DB1 \cite{fraz2012}.}
+
+\cambio{\subsubsection{¿Qué es una Red Neuronal Convolucional (CNN)?}
+Una \textbf{Red Neuronal Artificial} es un modelo computacional inspirado en el procesamiento distribuido del sistema nervioso, compuesto por unidades elementales denominadas \textit{neuronas} o \textit{perceptrones} organizadas en capas sucesivas. Cada neurona recibe un vector de entradas $\mathbf{x}$, calcula una combinación lineal ponderada mediante parámetros entrenables (pesos $\mathbf{W}$ y sesgo $b$) y aplica una función de activación no lineal $\sigma(\cdot)$ (como ReLU) para producir una salida $y = \sigma(\mathbf{W}\mathbf{x} + b)$. Durante el entrenamiento, la red ajusta iterativamente sus pesos mediante el algoritmo de retropropagación del error (\textit{backpropagation}) y descenso por gradiente para minimizar una función de pérdida que mide la discrepancia entre la predicción y la etiqueta real.}
+
+\cambio{Cuando los datos de entrada son imágenes bidimensionales, las redes densas tradicionales resultan ineficientes debido al elevado número de píxeles y a que ignoran la estructura espacial local. Para resolverlo se emplean las \textbf{Redes Neuronales Convolucionales (CNN)}, que sustituyen las multiplicaciones matriciales globales por operaciones de \textit{convolución espacial}: pequeños filtros o \textit{kernels} (habitualmente de $3 \times 3$ píxeles) se deslizan sobre toda la imagen detectando patrones locales invariantes a la traslación. Las primeras capas de una CNN aprenden a detectar bordes, orientaciones y cambios de contraste (como los límites de un vaso sanguíneo), mientras que las capas más profundas combinan dichos rasgos elementales para reconocer estructuras complejas como bifurcaciones, cruces vasculares o el disco óptico.}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.88\textwidth]{figuras/CNN.png}
+    \caption{\cambio{Esquema general del funcionamiento de una Red Neuronal Convolucional (CNN) mediante capas de convolución, activación y submuestreo (\textit{pooling}).}}
+    \label{fig:cnn_arch}
+\end{figure}
+
+\cambio{\subsubsection{Arquitectura U-Net para segmentación semántica}
+A diferencia de las CNN de clasificación —que reducen progresivamente la resolución espacial mediante capas de agrupación (\textit{pooling}) hasta emitir una única etiqueta global por imagen—, la segmentación médica requiere asignar una clase a \textbf{cada píxel} de la imagen. Para ello se utiliza la arquitectura \textbf{U-Net} \cite{ronneberger2015}, ilustrada en la Figura \ref{fig:unet_arch}, caracterizada por una topología simétrica en forma de «U» dividida en tres componentes esenciales:}
+\begin{enumerate}
+    \item \cambio{\textbf{Rama de contracción (\textit{Encoder}):} Sigue la estructura de una CNN clásica, alternando bloques de convoluciones $3 \times 3$ con operaciones de submuestreo (\textit{max-pooling} $2 \times 2$). A medida que se desciende en profundidad, la resolución espacial se reduce a la mitad en cada nivel mientras se duplica el número de canales de características, permitiendo capturar el contexto semántico global de la retina.}
+    \item \cambio{\textbf{Rama de expansión (\textit{Decoder}):} Recupera progresivamente la resolución espacial original mediante convoluciones transpuestas (\textit{up-convolutions}) o interpolación bilineal, reconstruyendo un mapa de probabilidad píxel a píxel del mismo tamaño que la retinografía de entrada.}
+    \item \cambio{\textbf{Conexiones de salto (\textit{Skip Connections}):} Constituyen la aportación clave de la U-Net. Concatenan directamente los mapas de características de alta resolución espacial del \textit{encoder} con los niveles homólogos del \textit{decoder}. De este modo, el decodificador combina la información semántica profunda («qué estructura es») con la localización espacial fina («dónde está exactamente el borde»), evitando la pérdida de los capilares retinianos más estrechos durante el submuestreo.}
+\end{enumerate}
+
+\cambio{Adicionalmente, en este proyecto se emplea el paradigma de \textbf{aprendizaje por transferencia (\textit{Transfer Learning})}, sustituyendo el \textit{encoder} básico de la U-Net por una red preentrenada sobre millones de imágenes naturales (como ResNet34 en ImageNet). Esto permite reutilizar filtros detectores de bordes y texturas ya optimizados, acelerando la convergencia y mejorando la capacidad de generalización frente al cambio de dominio (\textit{domain shift}) entre distintas cámaras retinianas.}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{figuras/arquitectura_unet.jpeg}
+    \caption{\cambio{Arquitectura codificador-decodificador U-Net con conexiones de salto (\textit{skip connections}) empleada como modelo base para la segmentación semántica del árbol vascular.}}
+    \label{fig:unet_arch}
+\end{figure}
+
+Un estudio comparativo reciente sobre el conjunto de datos FIVES \cite{fadugba2024} evalúa diversas variantes arquitectónicas derivadas de la U-Net. La Tabla \ref{tab:sota_seg} recoge sus resultados junto con una síntesis de la principal innovación técnica que diferencia a cada modelo.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{l c X c}
+\toprule
+\textbf{Modelo} & \textbf{Dataset} & \textbf{Diferencia arquitectónica clave} & \textbf{Dice} \\
+\midrule
+U-Net + ResNet34 \cite{fives_tort} & FIVES & \cambio{Sustituye el \textit{encoder} estándar por una red residual ResNet34 preentrenada en ImageNet.} & $0{,}908$ \\
+FR-UNet \cite{fadugba2024} & FIVES & \cambio{Mantiene la resolución completa en todas las etapas (\textit{Full-Resolution}) mediante fusión multiescala continua.} & $0{,}904$ \\
+U-Net estándar \cite{fadugba2024} & FIVES & \cambio{Arquitectura simétrica original de 4 niveles con bloques dobles de convolución y \textit{skip connections}.} & $0{,}902$ \\
+MA-Net \cite{fadugba2024} & FIVES & \cambio{Incorpora bloques de autoatención multiescala (\textit{Multi-scale Attention}) para capturar dependencias espaciales y de canal.} & $0{,}900$ \\
+SA-UNet \cite{fadugba2024} & FIVES & \cambio{Introduce módulos de atención espacial (\textit{Spatial Attention}) y bloques DropBlock en el cuello de botella.} & $0{,}866$ \\
+Attention U-Net \cite{explainable2024} & FIVES & \cambio{Añade puertas de atención (\textit{Attention Gates}) en las \textit{skip connections} para suprimir regiones irrelevantes del fondo.} & $0{,}839$ \\
+U-Net ligera \cite{kiselev2024} & DRIVE & \cambio{Versión reducida en número de filtros y parámetros diseñada para entornos con bajos recursos computacionales.} & $0{,}807$ \\
+\bottomrule
+\end{tabularx}
+\caption{\cambio{Comparativa de rendimiento y diferencias arquitectónicas de los principales modelos basados en U-Net en la literatura.}}
+\label{tab:sota_seg}
+\end{table}
+
+\cambio{Estos resultados demuestran que una U-Net estándar alcanza un rendimiento prácticamente equivalente al de variantes estructuralmente mucho más complejas, siendo la calidad de la imagen (contraste e iluminación) el factor más determinante. Asimismo, la extracción del canal verde (donde la hemoglobina presenta su pico de absorción óptica) combinada con la ecualización adaptativa de histograma limitada por contraste (CLAHE) y el entrenamiento mediante parches (\textit{patches}) constituyen prácticas estándar consolidadas.}
+
+\subsection{Clasificación de arterias y venas (A/V)}
+La determinación del AVR exige discriminar entre arteriolas (generalmente más estrechas, de tonalidad rojo brillante y con reflejo luminoso central) y vénulas (de mayor calibre y coloración rojo oscuro). En la literatura existen dos paradigmas principales:
+\begin{itemize}
+    \item \textbf{Segmentación multiclase simultánea:} Entrenar una red neuronal para predecir directamente tres clases por píxel (fondo, arteria y vena), como proponen Girard et al. \cite{girard2019} o \textbf{RRWNet} (\textit{Recursive Refinement Network}) \cite{morano2024}, que refina iterativamente los mapas de probabilidad para preservar la continuidad topológica de ambos árboles vasculares y resolver los cruces arteriovenosos.
+    \item \cambio{\textbf{Enfoque secuencial en dos etapas:} Consiste en desacoplar el problema en dos fases independientes: en primer lugar, se obtiene la máscara binaria global de todo el árbol vascular mediante la red U-Net entrenada; en segundo lugar, sobre dicha máscara segmentada se extrae el grafo vascular y se clasifica cada rama o segmento individual en arteria o vena mediante un modelo secundario que integra descriptores cromáticos locales (intensidad y contraste en los canales RGB y Lab, presencia de reflejo luminoso central) junto con restricciones topológicas de alternancia y calibre relativo.}
+\end{itemize}
+\cambio{En nuestro proyecto, dada la escasez de conjuntos de datos públicos con anotaciones A/V a nivel de píxel, emplearemos aprendizaje por transferencia utilizando los modelos y pesos preentrenados de \textbf{RRWNet} \cite{morano2024} y el módulo A/V de \textbf{AutoMorph} \cite{zhou2022automorph}.}
+
+\subsection{Formulación matemática del AVR y la tortuosidad}
+
+\paragraph{Relación de calibre arteriovenoso (AVR):}
+Siguiendo el protocolo estandarizado de Knudtson et al. \cite{knudtson2003}, los diámetros vasculares se miden en la denominada \textbf{Zona B}, un anillo concéntrico alrededor del disco óptico comprendido entre $0{,}5$ y $1{,}0$ diámetros de disco (DD) desde su borde. Se seleccionan los seis troncos arteriolares y las seis vénulas de mayor calibre que atraviesan dicha zona y se combinan iterativamente por parejas (emparejando el vaso más grueso con el más fino en cada ronda) mediante las ecuaciones revisadas de Knudtson:
+\begin{equation}
+    W_{\text{arteria}} = 0{,}88 \sqrt{w_{1}^{2} + w_{2}^{2}}, \qquad
+    W_{\text{vena}} = 0{,}95 \sqrt{w_{1}^{2} + w_{2}^{2}}
+\end{equation}
+\cambio{donde:}
+\begin{itemize}
+    \item \cambio{$w_1$ y $w_2$ representan los diámetros medidos (en píxeles normalizados) de la rama vascular más estrecha y más ancha de cada pareja combinada, respectivamente.}
+    \item \cambio{$W_{\text{arteria}}$ y $W_{\text{vena}}$ son los calibres equivalentes resultantes tras cada iteración de emparejamiento.}
+    \item \cambio{$0{,}88$ y $0{,}95$ son las constantes empíricas de asimetría de ramificación establecidas por Knudtson para arterias y venas retinianas.}
+\end{itemize}
+\cambio{Tras reducir los seis vasos a un único valor resumen para cada árbol, se obtienen el \textbf{CRAE} (\textit{Central Retinal Arteriolar Equivalent}) y el \textbf{CRVE} (\textit{Central Retinal Venular Equivalent}), definiéndose el índice AVR como su cociente adimensional (invariante frente a la resolución espacial de la cámara):}
+\begin{equation}
+    \text{AVR} = \frac{\text{CRAE}}{\text{CRVE}}
+\end{equation}
+
+\paragraph{Tortuosidad vascular:}
+\cambio{A partir de la esqueletización morfológica de la máscara vascular (reducción a líneas centrales de un píxel de grosor), el árbol se descompone en $N$ segmentos individuales comprendidos entre puntos de bifurcación o extremos terminales. Para cada segmento $s_i$ definido por una secuencia ordenada de $M$ puntos $(x_k, y_k)$ con $k = 1, \dots, M$, se calculan dos métricas complementarias:}
+
+1. \textbf{Índice de Distancia de Arco o \textit{Distance Metric} ($I_{\text{arc}}$ / DM):}
+\begin{equation}
+    I_{\text{arc}}(s_i) = \frac{L_c}{L_x} = \frac{\sum_{k=1}^{M-1} \sqrt{(x_{k+1}-x_k)^2 + (y_{k+1}-y_k)^2}}{\sqrt{(x_M - x_1)^2 + (y_M - y_1)^2}}
+\end{equation}
+\cambio{donde $L_c$ es la longitud geodésica o real del arco siguiendo la trayectoria del vaso y $L_x$ es la distancia euclídea en línea recta (cuerda) entre sus extremos $(x_1, y_1)$ y $(x_M, y_M)$ (siendo $I_{\text{arc}} = 1$ para un vaso completamente recto).}
+
+2. \textbf{Métrica SOAM (\textit{Sum of Angles Metric}):} \cambio{Identificada como la métrica más estable y discriminativa en el estudio sobre FIVES \cite{fives_tort}, cuantifica la curvatura acumulada normalizada por la longitud del segmento:}
+\begin{equation}
+    \text{SOAM}(s_i) = \frac{\sum_{k=2}^{M-1} \theta_k}{L_c}
+\end{equation}
+\cambio{donde $\theta_k \in [0, \pi]$ denota el ángulo de deflexión (cambio de dirección en radianes) entre los vectores tangentes consecutivos $\vec{v}_{k-1} = (x_k - x_{k-1}, y_k - y_{k-1})$ y $\vec{v}_k = (x_{k+1} - x_k, y_{k+1} - y_k)$ en el punto interior $k$ tras suavizar la trayectoria discreta, y $L_c$ es la longitud total del segmento en píxeles.}
+
+3. \textbf{Densidad vascular y Dimensión Fractal:} \cambio{Complementariamente, se calcula la densidad vascular como el porcentaje de píxeles pertenecientes al árbol vascular respecto al área total del campo de visión ($\text{Área}_{\text{vasos}} / \text{Área}_{\text{FOV}}$), y la dimensión fractal mediante el algoritmo de conteo de cajas (\textit{box-counting}), que cuantifica la complejidad de ramificación del árbol vascular (típicamente comprendida entre $1{,}4$ y $1{,}5$ en retinas humanas).}
+
+\subsection{Arquitectura y metodología propuesta}
+\cambio{A partir del análisis del estado del arte, nuestro sistema se organiza en una arquitectura modular dividida en seis bloques secuenciales (esquematizados en la Figura \ref{fig:pipeline_sistema}):}
+
+\begin{enumerate}
+    \item \cambio{\textbf{Preprocesamiento y control de calidad:} Extracción automática de la máscara del campo de visión (FOV) mediante umbralización del canal rojo y operaciones morfológicas, recorte al rectángulo delimitador (\textit{bounding box}), normalización espacial a un diámetro estándar de FOV de $1024$ píxeles, realce de contraste mediante canal verde y ecualización CLAHE ($\text{clipLimit}=2{,}0$, rejilla $8 \times 8$), y filtrado automático de imágenes no gradables evaluando cinco métricas dentro del FOV: brillo medio, contraste (desviación típica), nitidez (varianza del operador Laplaciano), porcentaje de saturación y fracción de área del FOV.}
+    \item \cambio{\textbf{Segmentación vascular (clásica vs. Deep Learning):} Implementación de una línea base clásica mediante el filtro multiescala de Frangi ($\sigma \in [1, 8]$) frente al entrenamiento de una \textbf{U-Net estándar} y una \textbf{U-Net mejorada con codificador ResNet34 preentrenado} y función de pérdida combinada $\text{DiceBCE} + \text{clDice}$ (para preservar la conectividad topológica de los vasos finos). El entrenamiento se realiza sobre parches de $512 \times 512$ píxeles con aumento de datos geométrico y fotométrico, aplicando inferencia mediante ventanas deslizantes con solapamiento.}
+    \item \cambio{\textbf{Diferenciación arteriovenosa y localización del disco óptico:} Aplicación de \textbf{RRWNet} \cite{morano2024} y \textbf{AutoMorph} \cite{zhou2022automorph} mediante aprendizaje por transferencia para obtener las máscaras separadas de arterias y venas y determinar el centro y diámetro del disco óptico (con respaldo clásico basado en suavizado del canal rojo y transformada circular de Hough).}
+    \item \cambio{\textbf{Extracción de biomarcadores morfológicos:} Esqueletización morfológica (\texttt{skeletonize}), descomposición del grafo vascular en ramas entre bifurcaciones (\texttt{skan}), eliminación de espolones y segmentos menores de $10$ píxeles, cálculo del calibre local mediante transformada de distancia euclídea (\texttt{distance\_transform\_edt}), y cómputo de DM (media, mediana y media ponderada por longitud), SOAM, densidad vascular, dimensión fractal, CRAE, CRVE y AVR en la Zona B.}
+    \item \cambio{\textbf{Clasificación de riesgo clínico y proyección en espacio latente:} Con los biomarcadores vasculares validados (AVR, CRAE, CRVE, tortuosidad arterial y venosa, densidad y dimensión fractal), entrenaremos modelos de clasificación supervisada (regresión logística, \textit{Random Forest} y perceptrones multicapa) para estratificar la severidad de la retinopatía diabética y estimar el riesgo microvascular y cerebrovascular (ictus). De forma complementaria, se proyectarán tanto los vectores de biomarcadores morfológicos explícitos como las representaciones profundas latentes extraídas por el módulo desarrollado por Joel dentro de un \textbf{espacio latente común} (mediante técnicas de reducción de dimensionalidad como UMAP y PCA). Esto permitirá visualizar agrupamientos (\textit{clusters}) clínicos de pacientes, evaluar la separabilidad entre sujetos sanos y con alto riesgo vascular, y analizar la interpretabilidad mediante mapas \textit{Grad-CAM} superpuestos a las máscaras vasculares.}
+    \item \cambio{\textbf{Entorno tecnológico e interfaces:} Implementación modular en Python utilizando PyTorch, \texttt{segmentation\_models\_pytorch}, OpenCV, \texttt{scikit-image}, \texttt{skan} y \texttt{pingouin}, ejecutando el entrenamiento en entornos con aceleración GPU y desplegando una aplicación web interactiva en Streamlit para la visualización de resultados en tiempo real. Se descartan arquitecturas fundacionales tipo RETFound debido a sus elevadas exigencias computacionales.}
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/pipeline_sistema.jpeg}
+    \caption{\cambio{Arquitectura modular integral del sistema de análisis oculómico propuesto.}}
+    \label{fig:pipeline_sistema}
+\end{figure}
+
+% ==============================================================================
+\section{Análisis detallado de las bases de datos}
+% ==============================================================================
+
+\cambio{Cada miembro del equipo ha auditado dos conjuntos de datos públicos para evaluar su calidad técnica, formato de anotación, resolución y utilidad clínica dentro del flujo experimental. En total se han analizado ocho repositorios principales, seleccionando aquellos que aportan valor complementario y descartando redundancias o conjuntos inadecuados.}
+
+\subsection{BD 1: FIVES}
+El conjunto de datos FIVES (\textit{Fundus Image Dataset for Artificial Intelligence based Vessel Segmentation}) \cite{jin2022fives} contiene $800$ retinografías en color de alta resolución ($2048 \times 2048$ píxeles) procedentes de $573$ pacientes, distribuidas equitativamente en cuatro categorías diagnósticas ($200$ imágenes por clase): sujetos sanos, degeneración macular asociada a la edad (DMAE), retinopatía diabética y glaucoma. Cada imagen incluye una máscara binaria manual de vasos anotada por expertos y una etiqueta de calidad (iluminación, desenfoque y contraste). El conjunto viene dividido oficialmente en $600$ imágenes de entrenamiento y $200$ de prueba.
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Base de datos principal de entrenamiento y validación.} De las $600$ imágenes oficiales de entrenamiento se extrae un $15\%$ estratificado por patología (y respetando la agrupación por paciente para evitar fuga de datos) como conjunto de validación, manteniendo las $200$ imágenes oficiales como conjunto de prueba cerrado. Se emplea para entrenar las arquitecturas U-Net (mediante parches de $512 \times 512$), calibrar el filtro de calidad de imagen y validar la concordancia (ICC y Bland-Altman) entre los biomarcadores calculados sobre las máscaras predichas frente a las manuales.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.44\textwidth]{figuras/1_1.png}\hfill
+    \includegraphics[width=0.44\textwidth]{figuras/1_2.png}
+    \caption{\cambio{Ejemplos representativos del conjunto de datos FIVES (BD 1): retinografía original y máscara vascular de referencia.}}
+    \label{fig:bd1_samples}
+\end{figure}
+
+\subsection{BD 2: Retina Image Dataset}
+Conjunto público \cite{retina_img_ds} utilizado en estudios preliminares de clasificación general de imágenes oculares mediante redes convolucionales y transformadores visuales.
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Descartada.} Carece por completo de máscaras de segmentación vascular, contiene imágenes heterogéneas no estandarizadas y no permite extraer parámetros morfométricos retinianos.
+\end{itemize}
+
+\subsection{BD 3: Retina Blood Vessel}
+Conjunto compuesto por $100$ retinografías en color en formato PNG acompañadas de sus respectivas máscaras binarias de vasos sanguíneos \cite{retina_bv_ds}.
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Conjunto auxiliar de entrenamiento.} Se utilizará como apoyo para incrementar la diversidad de ejemplos durante el entrenamiento de la segmentación binaria, previa verificación de hashes y similitud visual para garantizar que no contiene imágenes solapadas con DRIVE o CHASE\_DB1.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.44\textwidth]{figuras/3_1.png}\hfill
+    \includegraphics[width=0.44\textwidth]{figuras/3_2.png}
+    \caption{\cambio{Ejemplos representativos del conjunto de datos Retina Blood Vessel (BD 3) empleados como apoyo al entrenamiento.}}
+    \label{fig:bd3_samples}
+\end{figure}
+
+\subsection{BD 4: CHASE\_DB1}
+Base de datos pública \cite{fraz2012} compuesta por $28$ retinografías en color ($999 \times 960$ píxeles) correspondientes a ambos ojos de $14$ pacientes pediátricos en edad escolar. Cada imagen dispone de dos máscaras vasculares manuales realizadas de forma independiente por dos observadores humanos expertos (\texttt{1stHO} y \texttt{2ndHO}).
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Conjunto de prueba de generalización externa.} Debido a su reducido tamaño no se empleará en el entrenamiento; servirá para evaluar el comportamiento de nuestra U-Net frente a un cambio de dominio poblacional y de cámara sin reentrenar (\textit{zero-shot cross-dataset evaluation}), utilizando el acuerdo entre el primer y segundo observador humano como techo de referencia clínica.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=1\textwidth]{figuras/4_1.png}\hfill
+    \caption{\cambio{Ejemplos representativos de la base de datos CHASE\_DB1 (BD 4) utilizada para evaluación de generalización externa.}}
+    \label{fig:bd4_samples}
+\end{figure}
+
+\subsection{BD 5, 6 y 7: DRIVE}
+Tras auditar tres repositorios distintos analizados por diferentes miembros del equipo \cite{drive_repo1, drive_repo2, drive_repo3}, se verificó que los tres corresponden a copias idénticas de la base de datos clásica \textbf{DRIVE} (\textit{Digital Retinal Images for Vessel Extraction}) \cite{staal2004}. Contiene $40$ retinografías ($565 \times 584$ píxeles; $20$ de entrenamiento y $20$ de prueba) adquiridas mediante cámara no midriática Canon CR5 en un programa de cribado de retinopatía diabética en los Países Bajos. Incluye máscaras oficiales del campo de visión (FOV) y un segundo anotador humano en el conjunto de prueba.
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Prototipado rápido, validación del FOV y comparativa con la literatura.} Se conserva una única instancia limpia (descartando las dos copias redundantes) para validar nuestro algoritmo de extracción automática del FOV frente al FOV oficial de DRIVE, realizar pruebas rápidas de código y comparar nuestras métricas de segmentación directamente con los valores publicados en el estado del arte.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.44\textwidth]{figuras/5_1.png}\hfill
+    \includegraphics[width=0.44\textwidth]{figuras/5_2.png}
+    \caption{\cambio{Ejemplos representativos de la base de datos DRIVE (BD 5) utilizados para prototipado y validación del FOV.}}
+    \label{fig:bd5_samples}
+\end{figure}
+
+\subsection{BD 8: Diabetic Retinopathy Detection (EyePACS)}
+Conjunto de datos procedente de la iniciativa EyePACS \cite{eyepacs2015}, compuesto por $35.126$ retinografías de entrenamiento y $53.576$ de prueba (correspondientes a los ojos izquierdo y derecho de cada paciente), etiquetadas clínicamente en cinco niveles de severidad de retinopatía diabética según la escala internacional: grado $0$ (sin retinopatía), grado $1$ (RD no proliferativa leve), grado $2$ (moderada), grado $3$ (severa) y grado $4$ (RD proliferativa). Las imágenes proceden de múltiples modelos de cámaras y centros clínicos, presentando ruido realista (desenfoque, subexposición, sobreexposición) y un acusado desbalanceo de clases (aproximadamente el $74\%$ pertenece al grado $0$).
+\begin{itemize}
+    \item \textbf{Uso específico en el proyecto:} \textbf{Análisis clínico a gran escala, clasificación de riesgo y espacio latente.} Aunque carece de máscaras manuales de vasos, constituye el núcleo de nuestra validación clínica: tras aplicar nuestro filtro automatizado de control de calidad para descartar las imágenes no gradables y seleccionar una muestra equilibrada por grado de severidad (utilizando un único ojo por paciente para garantizar la independencia estadística), aplicaremos nuestra U-Net y AutoMorph para extraer el AVR, la tortuosidad y las representaciones en espacio latente, evaluando su relación estadística con la progresión de la enfermedad.
+\end{itemize}
+
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{figuras/muestra_dataset.jpeg}
+    \caption{\cambio{Flujo visual del preprocesamiento aplicado a las bases de datos: retinografía original, máscara FOV, canal verde ecualizado mediante CLAHE y máscara vascular resultante.}}
+    \label{fig:datasets_sample}
+\end{figure}
+
+\subsection{Consideraciones metodológicas sobre los datos}
+\cambio{Para garantizar el rigor científico y evitar sesgos experimentales en el manejo de estas bases de datos, se han establecido cuatro reglas estrictas:}
+\begin{enumerate}
+    \item \cambio{\textbf{Prevención de fuga de datos (\textit{Data Leakage}):} Ninguna imagen ni ningún paciente puede aparecer simultáneamente en los conjuntos de entrenamiento, validación y prueba. En FIVES ($800$ imágenes de $573$ pacientes) la partición respeta el identificador de paciente y la división oficial.}
+    \item \cambio{\textbf{Independencia ocular en EyePACS:} Dado que EyePACS contiene ambos ojos de cada sujeto (\texttt{ID\_left} e \texttt{ID\_right}) y los parámetros vasculares bilaterales están altamente correlacionados, todos los contrastes estadísticos y particiones de clasificación se realizan seleccionando un único ojo por paciente (con semilla fija $\text{seed}=42$).}
+    \item \cambio{\textbf{Control de calidad como variable de confusión:} Las retinografías con patología avanzada suelen presentar peor calidad óptica (opacidad de medios o hemorragias vítreas). Por ello, se auditarán las métricas de calidad entre grados de enfermedad para asegurar que las variaciones observadas en la tortuosidad o el AVR reflejan cambios fisiopatológicos reales y no artefactos de segmentación.}
+    \item \cambio{\textbf{Transparencia sobre las pseudo-etiquetas:} En EyePACS las máscaras vasculares son generadas automáticamente por los modelos entrenados (no son anotaciones humanas), hecho que se explicitará en la discusión acompañado de una inspección visual cualitativa.}
+\end{enumerate}
+
+\subsection{Tabla resumen de bases de datos}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{c l c c X}
+\toprule
+\textbf{ID} & \textbf{Base de datos} & \textbf{Imágenes} & \textbf{Anotación} & \textbf{Función asignada en el proyecto} \\
+\midrule
+1 & FIVES \cite{jin2022fives} & $800$ & Vasos + Patología & Entrenamiento principal U-Net ($600$) y test ($200$); validación de calidad y biomarcadores. \\
+2 & Retina Image Dataset \cite{retina_img_ds} & — & Clase general ojo & Descartada (ausencia de máscaras vasculares). \\
+3 & Retina Blood Vessel \cite{retina_bv_ds} & $100$ & Vasos & Entrenamiento auxiliar (previa verificación de no duplicidad con DRIVE). \\
+4 & CHASE\_DB1 \cite{fraz2012} & $28$ & Vasos (2 exp.) & Evaluación de generalización externa y techo de acuerdo interobservador. \\
+5 & DRIVE \cite{staal2004, drive_repo1} & $40$ & Vasos + FOV & Validación de máscara FOV, prototipado y comparativa con SOTA. \\
+6--7 & DRIVE (copias) \cite{drive_repo2, drive_repo3} & $40$ & Vasos & Descartadas por tratarse de copias redundantes de BD 5. \\
+8 & EyePACS (DR) \cite{eyepacs2015} & $88.702$ & Grado RD ($0$--$4$) & Análisis clínico a gran escala, clasificación de riesgo y espacio latente. \\
+\bottomrule
+\end{tabularx}
+\caption{Síntesis de las ocho bases de datos auditadas y su rol específico en el flujo experimental.}
+\label{tab:resumen_bd}
+\end{table}
+
+% ==============================================================================
+\section{Diseño experimental y marco de validación}
+% ==============================================================================
+
+\cambio{Con el objetivo de contrastar rigurosamente las hipótesis $H_1$ a $H_4$ sin sesgos de selección a posteriori, se ha definido un protocolo cerrado de diez experimentos ($E_0$ a $E_9$) con criterios de éxito cuantitativos preestablecidos, detallados en la Tabla \ref{tab:experimentos}.}
+
+\begin{table}[H]
+\centering
+\scriptsize
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{c p{2.5cm} X p{3.6cm} c}
+\toprule
+\textbf{Exp.} & \textbf{Nombre} & \textbf{Variables y métricas evaluadas} & \textbf{Criterio de éxito} & \textbf{Hip.} \\
+\midrule
+$E_0$ & Filtro de calidad & Acuerdo de métricas (nitidez, brillo, contraste, saturación) con etiquetas de FIVES y AutoMorph. & $\text{AUC} \ge 0{,}80$ y acuerdo sustancial ($\kappa$ de Cohen). & Previo \\
+$E_1$ & Segmentación en FIVES & Dice, IoU, sensibilidad, especificidad y \textit{clDice} (Frangi vs. U-Net vs. U-Net+ResNet34 vs. AutoMorph) en test ($n=200$). & U-Net con $\text{Dice} \ge 0{,}88$ y mejora significativa ($p<0{,}05$ Wilcoxon) frente a Frangi. & $H_1$ \\
+$E_2$ & Análisis por subgrupos & Desglose de Dice y \textit{clDice} por patología (sano, DMAE, RD, glaucoma) y nivel de calidad. & Identificación de modos de fallo y sensibilidad al contraste. & $H_1$ \\
+$E_3$ & Generalización externa & Evaluación directa (\textit{zero-shot}) en DRIVE ($n=20$) y CHASE\_DB1 ($n=28$) frente al segundo observador. & $\text{Dice} \ge 0{,}75$ sin reentrenamiento. & $H_1$ \\
+$E_4$ & Validación de biomarcadores & Concordancia absoluta $\text{ICC}(2,1)$ y gráficos de Bland-Altman (máscara manual vs. predicha) para DM, SOAM, densidad y dimensión fractal. & $\text{ICC} \ge 0{,}75$ (umbral de paso para su uso clínico en EyePACS). & $H_2$ \\
+$E_5$ & Arteria/vena, disco y AVR & Exactitud A/V (excluyendo cruces/dudosos), precisión de localización del disco óptico e ICC del AVR. & $\text{ICC}_{\text{AVR}} \ge 0{,}60$ y $>85\%$ de discos localizados. & $H_2$ \\
+$E_6$ & Evolución clínica en EyePACS & Contraste de biomarcadores validados entre grados de RD ($0$--$4$): Kruskal-Wallis, post-hoc Dunn-Holm, Spearman y tamaño del efecto $\epsilon^2$. & $p_{\text{adj}} < 0{,}05$ tras corrección de Holm en al menos un biomarcador. & $H_3$ \\
+$E_7$ & Consistencia inter-método & Acuerdo (Dice entre máscaras e ICC entre biomarcadores) entre nuestra U-Net y AutoMorph en EyePACS. & Consistencia moderada-alta frente a \textit{domain shift}. & $H_1, H_3$ \\
+$E_8$ & Clasificador de riesgo RD & Kappa cuadrático (5 grados) y AUC para RD referible (grado $\ge 2$) con IC $95\%$ por \textit{bootstrap}: (a) CNN, (b) biomarcadores, (c) combinación y espacio latente. & Clasificador de biomarcadores superior al azar ($\text{AUC} > 0{,}50$). & $H_4$ \\
+$E_9$ & Interpretabilidad clínica & Mapas de atención \textit{Grad-CAM} superpuestos a las máscaras vasculares e importancia por permutación de variables. & Coherencia anatómica entre regiones activadas y lesiones/vasos. & $H_4$ \\
+\bottomrule
+\end{tabularx}
+\caption{\cambio{Plan experimental completo del proyecto con métricas y criterios de éxito predefinidos.}}
+\label{tab:experimentos}
+\end{table}
+
+\subsection{Métricas de evaluación y rigor estadístico}
+\cambio{Todas las métricas de segmentación se calculan estrictamente dentro de la máscara del campo de visión (FOV) para evitar que los píxeles triviales del fondo negro exterior inflen artificialmente la especificidad y la exactitud global:}
+\begin{itemize}
+    \item \cambio{\textbf{Solapamiento y conectividad:} Se emplea el coeficiente Dice ($\text{Dice} = \frac{2|A \cap B|}{|A| + |B|}$), el índice de Jaccard (IoU), la sensibilidad (tasa de verdaderos positivos sobre vasos reales), la especificidad y el \textbf{\textit{clDice}} (\textit{centerline Dice}) \cite{shit2021cldice}, que evalúa el solapamiento sobre los esqueletos vasculares para penalizar la fragmentación de capilares finos.}
+    \item \cambio{\textbf{Concordancia absoluta (ICC y Bland-Altman):} Para validar si los biomarcadores extraídos de las máscaras automáticas coinciden con los reales ($E_4$), no basta con la correlación lineal de Pearson (que sería $1{,}0$ incluso si un método duplicara sistemáticamente el valor real). Se utilizará el coeficiente de correlación intraclase $\text{ICC}(2,1)$ de acuerdo absoluto con intervalos de confianza del $95\%$ (considerando $\text{ICC} \ge 0{,}75$ como acuerdo bueno y $\ge 0{,}90$ como excelente \cite{koo2016}), complementado con diagramas de Bland-Altman para cuantificar el sesgo medio y los límites de acuerdo ($\pm 1{,}96\,\text{DE}$).}
+    \item \cambio{\textbf{Inferencia estadística no paramétrica:} Dado que los biomarcadores morfológicos suelen presentar distribuciones asimétricas, la comparación entre los cinco grados de retinopatía diabética en EyePACS ($E_6$) se realizará mediante la prueba no paramétrica de Kruskal-Wallis, seguida de comparaciones múltiples \textit{post-hoc} de Dunn con corrección de Holm-Bonferroni para controlar la tasa de error familiar, el coeficiente de correlación ordinal de Spearman ($\rho$) y el tamaño del efecto épsilon cuadrado ($\epsilon^2$).}
+\end{itemize}
+
+\subsection{Arquitectura de software e integración en aplicación web}
+\cambio{Para garantizar la reproducibilidad científica y el trabajo colaborativo del equipo, el código se estructura en un repositorio modular (\texttt{src/}) con interfaces estandarizadas sobre arreglos \texttt{NumPy} y semilla aleatoria fija ($\text{seed}=42$), cubriendo las etapas de carga de datos (\texttt{datasets.py}), preprocesamiento (\texttt{preprocess.py}), control de calidad (\texttt{quality.py}), segmentación clásica (\texttt{classic.py}), modelos profundos (\texttt{segmentation.py}, \texttt{av\_disc.py}), cálculo de biomarcadores (\texttt{biomarkers.py}) y validación estadística (\texttt{metrics.py}, \texttt{validation.py}, \texttt{stats\_utils.py}).}
+
+\cambio{Finalmente, el sistema completo se integrará en una aplicación web interactiva desarrollada en \textbf{Streamlit} y desplegada en entorno CPU, estructurada en cinco vistas funcionales: (1) \textit{Inicio y marco clínico}, (2) \textit{Análisis interactivo de retinografía} (donde el usuario puede cargar una imagen de fondo de ojo y visualizar en tiempo real el semáforo de calidad, la segmentación vascular, la separación arteria/vena y la detección del disco óptico), (3) \textit{Perfil de biomarcadores y espacio latente} (mostrando el esqueleto coloreado por tortuosidad, el anillo de la Zona B y el percentil del paciente respecto a la cohorte EyePACS), (4) \textit{Panel de resultados experimentales} ($E_1$–$E_8$) y (5) \textit{Galería clínica con mapas Grad-CAM}. Se incluirá de forma explícita en todas las vistas que se trata de un prototipo académico de investigación no destinado al diagnóstico médico directo.}
+
+% ==============================================================================
+\begin{thebibliography}{99}
+
+\bibitem{ding2014}
+Ding J. et al. \textit{Retinal vascular caliber and the development of hypertension: a meta-analysis of individual participant data}. Journal of Hypertension, 32(2):207--215, 2014.
+
+\bibitem{guo2020}
+Guo S., Yin S. \textit{Association Between Caliber of Retinal Vessels and Cardiovascular Disease: a Systematic Review and Meta-Analysis}. Current Atherosclerosis Reports, 2020.
+
+\bibitem{zhou2022automorph}
+Zhou Y., Wagner S. K., Chia M. A. et al. \textit{AutoMorph: Automated Retinal Vascular Morphology Quantification Via a Deep Learning Pipeline}. Translational Vision Science \& Technology (TVST), 11(7):12, 2022.
+
+\bibitem{fu2019}
+\cambio{Fu H., Wang B., Shen J. et al. \textit{Evaluation of Retinal Image Quality Assessment Networks in Different Color-spaces}. Medical Image Computing and Computer Assisted Intervention (MICCAI), 2019.}
+
+\bibitem{arxiv2301}
+\textit{Fully Automated Artery-Vein ratio and vascular tortuosity measurement in retinal fundus images}. arXiv:2301.01791, 2023.
+
+\bibitem{fives_tort}
+\textit{Fundus vessel tortuosity estimation on FIVES dataset}. Repositorio GitHub (\texttt{lcm9903/Fundus-vessel-tortuosity-kaggle}), 2023.
+
+\bibitem{girard2019}
+Girard F., Kavalec C., Cheriet F. \textit{Joint segmentation and classification of retinal arteries/veins from fundus images}. arXiv:1903.01330, 2019.
+
+\bibitem{zhou2023retfound}
+Zhou Y. et al. \textit{A foundation model for generalizable disease detection from retinal images}. Nature, 2023.
+
+\bibitem{frangi1998}
+\cambio{Frangi A. F., Niessen W. J., Vincken K. L., Viergever M. A. \textit{Multiscale vessel enhancement filtering}. Medical Image Computing and Computer-Assisted Intervention (MICCAI), 1998.}
+
+\bibitem{ronneberger2015}
+\cambio{Ronneberger O., Fischer P., Brox T. \textit{U-Net: Convolutional Networks for Biomedical Image Segmentation}. Medical Image Computing and Computer-Assisted Intervention (MICCAI), 2015.}
+
+\bibitem{shit2021cldice}
+\cambio{Shit S., Paetzold J. C., Sekuboyina A. et al. \textit{clDice: a Novel Topology-Preserving Loss Function for Tubular Structure Segmentation}. IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), 2021.}
+
+\bibitem{staal2004}
+Staal J., Abràmoff M. D., Niemeijer M. et al. \textit{Ridge-based vessel segmentation in color images of the retina}. IEEE Transactions on Medical Imaging, 23(4):501--509, 2004.
+
+\bibitem{fraz2012}
+Fraz M. M., Remagnino P., Hoppe A. et al. \textit{An Ensemble Classification-Based Approach Applied to Retinal Blood Vessel Segmentation}. IEEE Transactions on Biomedical Engineering, 59(9):2538--2548, 2012.
+
+\bibitem{fadugba2024}
+Fadugba J., Köhler P., Koch L., Manescu P., Berens P. \textit{Benchmarking Retinal Blood Vessel Segmentation Models for Cross-Dataset and Cross-Disease Generalization}. arXiv:2406.14994, 2024.
+
+\bibitem{explainable2024}
+\textit{Explainable Convolutional Neural Networks for Retinal Fundus Classification and Cutting-Edge Segmentation Models for Retinal Blood Vessels from Fundus Images}. arXiv:2405.07338, 2024.
+
+\bibitem{kiselev2024}
+Kiselev G. \textit{Resource Constrained U-Net for Extraction of Retinal Vascular Trees}. arXiv:2407.04940, 2024.
+
+\bibitem{morano2024}
+Morano J., Aresta G., Bogunović H. \textit{RRWNet: Recursive Refinement Network for effective retinal artery/vein segmentation and classification}. arXiv:2402.03166, 2024.
+
+\bibitem{knudtson2003}
+Knudtson M. D., Lee K. E., Hubbard L. D. et al. \textit{Revised formulas for summarizing retinal vessel diameters}. Current Eye Research, 27(3):143--149, 2003.
+
+\bibitem{koo2016}
+\cambio{Koo T. K., Li M. Y. \textit{A Guideline of Selecting and Reporting Intraclass Correlation Coefficients for Reliability Research}. Journal of Chiropractic Medicine, 15(2):155--163, 2016.}
+
+\bibitem{jin2022fives}
+Jin K., Huang X., Zhou J. et al. \textit{FIVES: A Fundus Image Dataset for Artificial Intelligence based Vessel Segmentation}. Scientific Data, 9:475, 2022.
+
+\bibitem{eyepacs2015}
+EyePACS. \textit{Diabetic Retinopathy Detection Dataset}. Competición internacional de cribado retiniano, 2015.
+
+\bibitem{retina_img_ds}
+\cambio{Danesh S. \textit{Retina Image Dataset}. Repositorio público de imágenes oculares, 2023.}
+
+\bibitem{retina_bv_ds}
+\cambio{Wagih A. \textit{Retina Blood Vessel Segmentation Dataset}. Repositorio público de imágenes retinianas, 2023.}
+
+\bibitem{drive_repo1}
+\cambio{Larxel. \textit{DRIVE Digital Retinal Images for Vessel Extraction (Mirror 1)}. Repositorio público de datos.}
+
+\bibitem{drive_repo2}
+\cambio{Kalyan K. \textit{Digital Retinal Images for Vessel Extraction (Mirror 2)}. Repositorio público de datos.}
+
+\bibitem{drive_repo3}
+\cambio{Zionfuo. \textit{DRIVE 2004 Retinal Vessel Dataset (Mirror 3)}. Repositorio público de datos.}
+
+\end{thebibliography}
+
+\end{document}

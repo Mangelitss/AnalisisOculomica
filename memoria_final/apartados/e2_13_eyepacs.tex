@@ -1,0 +1,165 @@
+% ==============================================================================
+\section{Aplicación clínica: EyePACS y extracción de biomarcadores}
+\label{sec:e2_eyepacs}
+% ==============================================================================
+
+Para abordar el análisis clínico sobre una cohorte poblacional extensa ($H_3$), se ha ejecutado el \textbf{notebook 07} (\code{07\_eyepacs\_biomarcadores.ipynb}), aplicando el \textit{pipeline} completo (\code{src/pipeline.py}) sobre la base de datos EyePACS (\textit{Diabetic Retinopathy (resized)}, $35.126$ retinografías de $17.563$ pacientes).
+
+\subsection{Diseño del muestreo y ejecución del notebook 07}
+
+\paragraph{Construcción de la muestra equilibrada (\texttt{splits/muestra\_eyepacs.csv}).}
+\begin{enumerate}
+    \item \textbf{Independencia ocular:} se selecciona aleatoriamente un único ojo por paciente (semilla 42) antes de realizar el muestreo, evitando la correlación intra-sujeto.
+    \item \textbf{Equilibrado por severidad y control de calidad:} dentro de cada estadio de retinopatía diabética (grados 0 a 4) se barajan los pacientes con semilla 42 y se evalúan secuencialmente mediante \code{is\_gradable()} hasta reunir exactamente \textbf{300 retinografías válidas por grado} ($N = 1500$ imágenes en total).
+    \item \textbf{Trazabilidad con la partición por paciente:} cada imagen incorporada conserva su asignación a la partición libre de fuga de datos (\code{split\_dr\_resized.csv}).
+\end{enumerate}
+
+\paragraph{Extracción integral y salidas generadas.} Cada una de las 1500 retinografías se procesó mediante \code{analyze\_image(img, size=1024, refine='graph', lam=0.3)}, encadenando la U-Net estándar de vasos, la U-Net de tres clases de arteria/vena regularizada por grafo, la U-Net de disco óptico con respaldo clásico y el cálculo de los 14 biomarcadores vasculares. El proceso generó:
+\begin{itemize}
+    \item \code{results/biomarcadores\_eyepacs.csv}: tabla en formato largo con $21.000$ registros ($1500\text{ imágenes} \times 14\text{ biomarcadores}$), junto con su versión tabulada en formato ancho (\code{biomarcadores\_eyepacs\_ancho.csv}).
+    \item \code{results/pipeline\_eyepacs\_info.csv}: metadatos de ejecución por imagen (grado de RD, identificador de paciente, método utilizado para el disco óptico, coordenadas y diámetro del disco, factor de escala y tiempos de cómputo).
+    \item \textbf{Archivo empaquetado de máscaras} a 1024\,px codificadas mediante máscara de bits (bit 0: vaso, bit 1: arteria, bit 2: vena, bit 3: disco) y una \textbf{galería de inspección visual} de 50 imágenes (10 por grado) con las segmentaciones superpuestas.
+\end{itemize}
+
+\subsection{Origen de los datos analizados}
+
+El primer lanzamiento del notebook 07 se interrumpió tras procesar 750 imágenes (grados 0 a 2). Jorge repitió la extracción completa sobre la \textbf{misma muestra} (\code{muestra\_eyepacs.csv}) con el mismo código del repositorio (\code{src/pipeline.py}) y los mismos pesos de vasos y disco, en su notebook de Kaggle \code{calccc}. En las 750 imágenes comunes, los dos lanzamientos coinciden (correlación de $0{,}986$ en densidad vascular), lo que confirma que la extracción es reproducible. Todos los resultados siguientes proceden del lanzamiento completo ($N = 1500$; \code{results/biomarcadores\_eyepacs\_ancho.csv}).
+
+\subsection{Resultados descriptivos en EyePACS ($N = 1500$)}
+
+El \textit{pipeline} procesó las 1500 retinografías sin errores. Se obtuvo una estimación válida de CRAE en 1488 imágenes ($99{,}2\,\%$), de CRVE en 1496 ($99{,}7\,\%$) y del AVR en 1485 ($99{,}0\,\%$); en los 15 casos restantes no se detectaron arterias o venas suficientes en la zona B. Los biomarcadores globales se calcularon en el $100\,\%$ de la muestra.
+
+\begin{table}[H]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{l c c c c c c}
+\toprule
+\textbf{Biomarcador} & \textbf{Grado 0} & \textbf{Grado 1} & \textbf{Grado 2} & \textbf{Grado 3} & \textbf{Grado 4} & \textbf{Total} \\
+\midrule
+\textbf{AVR} & 0{,}929 (0{,}391) & 0{,}911 (0{,}360) & 0{,}908 (0{,}447) & 0{,}980 (0{,}415) & 0{,}983 (0{,}652) & 0{,}942 (0{,}442) \\
+\textbf{CRAE (px)} & 18{,}64 (3{,}92) & 18{,}55 (4{,}00) & 18{,}98 (4{,}44) & 19{,}50 (5{,}05) & 16{,}87 (7{,}36) & 18{,}61 (4{,}73) \\
+\textbf{CRVE (px)} & 20{,}03 (5{,}67) & 20{,}26 (5{,}54) & 19{,}92 (7{,}15) & 20{,}43 (6{,}34) & 16{,}80 (9{,}05) & 19{,}70 (6{,}77) \\
+\textbf{DM media} & 1{,}087 (0{,}009) & 1{,}087 (0{,}009) & 1{,}088 (0{,}010) & 1{,}088 (0{,}008) & 1{,}090 (0{,}012) & 1{,}088 (0{,}010) \\
+\textbf{DM ponderada} & 1{,}098 (0{,}014) & 1{,}097 (0{,}017) & 1{,}098 (0{,}016) & 1{,}100 (0{,}015) & 1{,}102 (0{,}017) & 1{,}099 (0{,}016) \\
+\textbf{SOAM (rad/px)} & 0{,}0577 (0{,}0024) & 0{,}0575 (0{,}0025) & 0{,}0577 (0{,}0024) & 0{,}0578 (0{,}0027) & 0{,}0583 (0{,}0034) & 0{,}0577 (0{,}0026) \\
+\textbf{Densidad vascular} & 0{,}118 (0{,}019) & 0{,}121 (0{,}021) & 0{,}116 (0{,}024) & 0{,}116 (0{,}027) & 0{,}078 (0{,}051) & 0{,}115 (0{,}031) \\
+\textbf{Dimensión fractal} & 1{,}359 (0{,}047) & 1{,}362 (0{,}044) & 1{,}356 (0{,}058) & 1{,}346 (0{,}063) & 1{,}270 (0{,}110) & 1{,}347 (0{,}069) \\
+\textbf{N.º de segmentos} & 202 (60) & 208 (60) & 200 (73) & 187 (72) & 122 (84) & 189 (81) \\
+\textbf{Calibre medio (px)} & 6{,}54 (0{,}81) & 6{,}61 (0{,}72) & 6{,}73 (0{,}90) & 6{,}88 (0{,}94) & 6{,}58 (1{,}29) & 6{,}67 (0{,}92) \\
+\bottomrule
+\end{tabular}
+\caption{Biomarcadores en EyePACS por grado de RD (300 imágenes por grado): mediana y rango intercuartílico entre paréntesis, a FOV de 1024\,px.}
+\label{tab:eyepacs_bio}
+\end{table}
+
+\subsection{Experimento E6: biomarcadores frente al grado de RD}
+
+Para cada biomarcador se aplicó la prueba de Kruskal-Wallis \cite{kruskal1952} entre los cinco grados, con corrección de Holm \cite{holm1979} entre los 14 biomarcadores; el tamaño del efecto $\varepsilon^2 = H/(n-1)$; la correlación de Spearman con el grado, y comparaciones por pares de Dunn \cite{dunn1964} con corrección de Holm (10 pares de grados). Al haber un único ojo por paciente, las observaciones son independientes.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c c c}
+\toprule
+\textbf{Biomarcador} & \textbf{$n$} & \textbf{$H$} & \textbf{$p$ (Holm)} & \textbf{$\varepsilon^2$} & \textbf{$\rho$} & \textbf{Pares Dunn} \\
+\midrule
+Dimensión fractal & 1500 & $362{,}4$ & $< 0{,}001$ & $0{,}242$ & $-0{,}43$ & 8/10 \\
+N.º de segmentos & 1500 & $313{,}4$ & $< 0{,}001$ & $0{,}209$ & $-0{,}38$ & 7/10 \\
+Densidad vascular & 1500 & $309{,}0$ & $< 0{,}001$ & $0{,}206$ & $-0{,}35$ & 5/10 \\
+N.º arterias en zona B & 1500 & $132{,}7$ & $< 0{,}001$ & $0{,}089$ & $-0{,}21$ & 4/10 \\
+N.º venas en zona B & 1500 & $86{,}0$ & $< 0{,}001$ & $0{,}057$ & $-0{,}19$ & 4/10 \\
+CRAE (px) & 1488 & $79{,}0$ & $< 0{,}001$ & $0{,}053$ & $-0{,}09$ & 6/10 \\
+CRVE (px) & 1496 & $73{,}4$ & $< 0{,}001$ & $0{,}049$ & $-0{,}14$ & 4/10 \\
+Calibre medio (px) & 1500 & $50{,}1$ & $< 0{,}001$ & $0{,}033$ & $0{,}06$ & 7/10 \\
+Calibre mediano (px) & 1500 & $37{,}9$ & $< 0{,}001$ & $0{,}025$ & $0{,}08$ & 3/10 \\
+DM media & 1500 & $33{,}0$ & $< 0{,}001$ & $0{,}022$ & $0{,}14$ & 5/10 \\
+SOAM (rad/px) & 1500 & $22{,}9$ & $< 0{,}001$ & $0{,}015$ & $0{,}10$ & 3/10 \\
+DM mediana & 1500 & $22{,}5$ & $< 0{,}001$ & $0{,}015$ & $0{,}11$ & 4/10 \\
+DM ponderada & 1500 & $15{,}8$ & $0{,}007$ & $0{,}011$ & $0{,}10$ & 2/10 \\
+AVR & 1485 & $4{,}6$ & $0{,}326$ & $0{,}003$ & $0{,}05$ & 0/10 \\
+\bottomrule
+\end{tabular}
+\caption{Experimento E6: Kruskal-Wallis con corrección de Holm, tamaño del efecto, correlación de Spearman con el grado y número de pares de grados distintos según Dunn-Holm ($p < 0{,}05$). Ficheros \texttt{results/e6\_biomarcadores\_por\_grado.csv} y \texttt{results/e6\_dunn\_holm.csv}.}
+\label{tab:e6}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_e6_boxplots.png}
+    \caption{Distribución de seis biomarcadores por grado de RD en EyePACS (sin valores atípicos).}
+    \label{fig:e6_box}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Criterio de éxito de E6 cumplido:} 13 de los 14 biomarcadores difieren entre grados tras la corrección de Holm. Solo el \textbf{AVR} no muestra diferencias ($p = 0{,}33$, $\varepsilon^2 = 0{,}003$).
+    \item \textbf{Efecto grande en la complejidad del árbol vascular:} dimensión fractal ($\varepsilon^2 = 0{,}24$, $\rho = -0{,}43$), número de segmentos ($0{,}21$) y densidad vascular ($0{,}21$). Según Dunn, la caída se concentra en el \textbf{grado 4} (RD proliferativa): la densidad mediana pasa de $0{,}118$ (grado 0) a $0{,}078$ (grado 4), y la dimensión fractal de $1{,}359$ a $1{,}270$; entre los grados 0 y 2 apenas hay diferencias.
+    \item \textbf{Efectos pequeños} en calibres (CRAE, CRVE; $\varepsilon^2 \approx 0{,}05$) y \textbf{muy pequeños} en tortuosidad (DM y SOAM; $\varepsilon^2 \le 0{,}02$), aunque con tendencia creciente con el grado ($\rho = +0{,}10$ a $+0{,}14$). Con 1500 imágenes, diferencias tan pequeñas salen significativas: por eso se informa siempre del tamaño del efecto.
+\end{itemize}
+
+\subsection{Control de la calidad de imagen como variable de confusión}
+
+Una imagen peor (desenfocada, con opacidades) produce menos vasos segmentados, y las retinas con RD avanzada suelen fotografiarse peor. Se comprobó de tres formas con las métricas del filtro de calidad (\code{results/calidad\_muestra\_eyepacs.csv}):
+\begin{enumerate}
+    \item \textbf{El filtro no descarta más en unos grados que en otros:} entre el 7\,\% y el 11\,\% de las imágenes revisadas por grado (chi-cuadrado $p = 0{,}34$, V de Cramér $= 0{,}05$, despreciable).
+    \item \textbf{La nitidez sí empeora con el grado} ($\rho = -0{,}25$; mediana de 61 en grado 0 frente a 37 en grado 4), mientras que brillo, contraste y saturación no cambian ($|\rho| < 0{,}04$).
+    \item \textbf{Correlación parcial de Spearman} entre biomarcador y grado, descontando las cinco métricas de calidad:
+\end{enumerate}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c}
+\toprule
+\textbf{Biomarcador} & \textbf{$\rho$ con el grado} & \textbf{$\rho$ parcial (sin calidad)} & \textbf{Máx. $|\rho|$ con una métrica de calidad} \\
+\midrule
+Dimensión fractal & $-0{,}43$ & $-0{,}36$ & $0{,}55$ \\
+Densidad vascular & $-0{,}35$ & $-0{,}29$ & $0{,}38$ \\
+N.º de segmentos & $-0{,}38$ & $-0{,}29$ & $0{,}57$ \\
+CRAE (px) & $-0{,}09$ & $-0{,}06$ & $0{,}20$ \\
+CRVE (px) & $-0{,}14$ & $-0{,}17$ & $0{,}17$ \\
+DM media & $0{,}14$ & $0{,}15$ & $0{,}04$ \\
+Calibre medio (px) & $0{,}06$ & $-0{,}03$ & $0{,}38$ \\
+AVR & $0{,}05$ & $0{,}09$ & $0{,}19$ \\
+\bottomrule
+\end{tabular}
+\caption{Asociación con el grado antes y después de descontar la calidad de imagen (\texttt{results/e6\_control\_calidad.csv}).}
+\label{tab:e6_calidad}
+\end{table}
+
+La calidad explica una parte de la asociación (la dimensión fractal pasa de $\rho = -0{,}43$ a $-0{,}36$ y la densidad de $-0{,}35$ a $-0{,}29$), pero \textbf{la asociación con el grado se mantiene} al descontarla. Es compatible con la pérdida de vasos visibles en la RD avanzada, aunque con máscaras automáticas no se puede separar del todo de las lesiones (hemorragias, exudados, neovasos) que alteran la segmentación en el grado 4.
+
+\subsection{Experimento E8: clasificador con biomarcadores}
+
+Se entrenaron una regresión logística y un bosque aleatorio \cite{breiman2001rf} con los 14 biomarcadores (imputación por la mediana y estandarización), con validación cruzada estratificada de 5 particiones; al haber un único ojo por paciente, ningún paciente aparece en entrenamiento y prueba a la vez. Los intervalos de confianza al 95\,\% se obtuvieron por \textit{bootstrap} (2000 remuestreos) de las predicciones fuera de partición. Implementación con \code{scikit-learn} \cite{pedregosa2011sklearn}.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l l c c}
+\toprule
+\textbf{Modelo} & \textbf{Tarea} & \textbf{Métrica} & \textbf{Valor [IC 95\,\%]} \\
+\midrule
+Regresión logística & RD referible (grado $\ge 2$) & AUC & $0{,}710$ [$0{,}684$--$0{,}737$] \\
+Bosque aleatorio & RD referible (grado $\ge 2$) & AUC & $0{,}705$ [$0{,}680$--$0{,}731$] \\
+Bosque aleatorio (regresión) & Grado 0--4 & Kappa cuadrático & $0{,}401$ [$0{,}360$--$0{,}440$] \\
+\bottomrule
+\end{tabular}
+\caption{Experimento E8 (\texttt{results/e8\_clasificador\_biomarcadores.csv}).}
+\label{tab:e8}
+\end{table}
+
+\textbf{Criterio de E8 cumplido:} solo con biomarcadores vasculares se distingue la RD referible claramente mejor que el azar (AUC $\approx 0{,}71$, intervalo lejos de 0,5) y el acuerdo con el grado es moderado-bajo (kappa $0{,}40$). Es esperable: los biomarcadores describen el árbol vascular, mientras que el grado de RD se define sobre todo por lesiones (microaneurismas, hemorragias, exudados) que no miden. La CNN sobre la imagen y su combinación con los biomarcadores (E8 a y c) no se han realizado.
+
+\subsection{Experimento E9: importancia de los biomarcadores}
+
+Importancia por permutación \cite{breiman2001rf} del bosque aleatorio para RD referible, calculada en cada partición de prueba (caída del AUC al desordenar un biomarcador, 20 repeticiones).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.75\textwidth]{figuras/fig_e9_importancia.png}
+    \caption{Importancia por permutación de los biomarcadores (\texttt{results/e9\_importancia\_permutacion.csv}).}
+    \label{fig:e9}
+\end{figure}
+
+La \textbf{dimensión fractal domina} (caída del AUC de $0{,}079$), seguida a mucha distancia del calibre medio ($0{,}015$) y la DM media ($0{,}006$). Los biomarcadores muy correlacionados entre sí (densidad, número de segmentos) aparecen con poca importancia porque, al permutar uno, el modelo usa la información redundante de los demás. El análisis Grad-CAM de una CNN, también previsto en E9, no se ha realizado.
