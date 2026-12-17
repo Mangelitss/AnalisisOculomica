@@ -40,9 +40,9 @@ La Figura~\ref{fig:pipeline_implementado} resume el sistema tal y como está imp
 \textbf{Hipótesis} & \textbf{Qué se ha demostrado} & \textbf{Qué falta} \\
 \midrule
 $H_1$ & La U-Net segmenta mucho mejor que Frangi (E1): Dice $0{,}892$ frente a $0{,}439$, gana en las 200 imágenes. & Comprobar que la mejora se traslada a los biomarcadores (E4, ICC de Jorge). \\
-$H_2$ & Los biomarcadores se calculan con el mismo código sobre máscaras manuales y predichas. & ICC y Bland-Altman (E4), no realizado. \\
-$H_3$ & \textbf{Apoyada:} 13/14 biomarcadores cambian con el grado (Holm), con efecto grande en dimensión fractal, densidad y n.º de segmentos; se mantiene al descontar la calidad. El AVR no cambia. & Confirmar con validación ICC (E4). \\
-$H_4$ & \textbf{Apoyada en parte:} solo con biomarcadores, AUC $0{,}71$ para RD referible (mejor que el azar). & CNN, combinación y Grad-CAM. \\
+$H_2$ & \textbf{Apoyada en parte.} & ICC (E4): con la U-Net pasan densidad ($0{,}98$), dimensión fractal ($0{,}93$) y n.º de segmentos ($0{,}92$); no pasan calibres ni tortuosidad. Con Frangi no pasa ninguno. \\
+$H_3$ & \textbf{Apoyada:} 13/14 biomarcadores cambian con el grado (Holm), con efecto grande en dimensión fractal, densidad y n.º de segmentos; se mantiene al descontar la calidad. El AVR no cambia. & Los biomarcadores con más efecto son los que pasan el ICC. \\
+$H_4$ & \textbf{Apoyada en parte:} solo con biomarcadores, AUC $0{,}71$ para RD referible (mejor que el azar). & La CNN llega a AUC $0{,}93$ y la combinación no mejora ($0{,}93$). \\
 \bottomrule
 \end{tabularx}
 \caption{Estado de las cuatro hipótesis de trabajo a fecha de esta entrega.}

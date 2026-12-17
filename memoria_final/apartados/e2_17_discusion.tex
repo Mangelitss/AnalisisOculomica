@@ -29,7 +29,7 @@ En EyePACS los biomarcadores que más cambian con la gravedad de la RD son los d
     \item \textbf{Cambio de dominio:} la U-Net de vasos se ha entrenado solo con FIVES y la de arteria/vena con LES-AV. En EyePACS, la heterogeneidad de cámaras y la presencia de hemorragias o exudados en los grados 3 y 4 incrementan la dispersión de los biomarcadores.
     \item \textbf{Validación de FIVES por imagen:} la copia usada no identifica al paciente, así que la validación puede ser ligeramente optimista; el test oficial no se ve afectado.
     \item \textbf{Disco óptico partido por imagen:} algunos conjuntos de SMDG incluyen los dos ojos de un mismo paciente.
-    \item \textbf{Biomarcadores sin validar frente a anotación manual:} el análisis de EyePACS se basa en segmentaciones automáticas y el ICC de E4 no se ha calculado, así que la fiabilidad de cada biomarcador sobre máscaras predichas no está cuantificada. Los resultados de E6 deben leerse con esa cautela.
+    \item \textbf{Validación parcial de los biomarcadores:} en FIVES pasan el ICC la densidad, la dimensión fractal y el n.º de segmentos, pero no los calibres ni la tortuosidad, y el AVR no se ha podido validar (FIVES no tiene arteria/vena). Además, FIVES y EyePACS son cámaras distintas: la fiabilidad en EyePACS puede ser algo menor.
     \item \textbf{Sesgos geométricos conocidos:} el sesgo aditivo de $+1$\,px en la transformada de distancia euclídea (que desplaza ligeramente al alza el AVR) y los valores más bajos de dimensión fractal en esqueletos normalizados a 1024\,px.
 \end{enumerate}
 

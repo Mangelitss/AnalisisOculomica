@@ -149,7 +149,27 @@ Bosque aleatorio (regresión) & Grado 0--4 & Kappa cuadrático & $0{,}401$ [$0{,
 \label{tab:e8}
 \end{table}
 
-\textbf{Criterio de E8 cumplido:} solo con biomarcadores vasculares se distingue la RD referible claramente mejor que el azar (AUC $\approx 0{,}71$, intervalo lejos de 0,5) y el acuerdo con el grado es moderado-bajo (kappa $0{,}40$). Es esperable: los biomarcadores describen el árbol vascular, mientras que el grado de RD se define sobre todo por lesiones (microaneurismas, hemorragias, exudados) que no miden. La CNN sobre la imagen y su combinación con los biomarcadores (E8 a y c) no se han realizado.
+\textbf{Criterio de E8 cumplido:} solo con biomarcadores vasculares se distingue la RD referible claramente mejor que el azar (AUC $\approx 0{,}71$, intervalo lejos de 0,5) y el acuerdo con el grado es moderado-bajo (kappa $0{,}40$). Es esperable: los biomarcadores describen el árbol vascular, mientras que el grado de RD se define sobre todo por lesiones (microaneurismas, hemorragias, exudados) que no miden. Para completar E8 se entrenó además una CNN sobre la imagen (notebook 09).
+
+\paragraph{CNN sobre la imagen y combinación.} ResNet18 preentrenada en ImageNet, entrada a $448 \times 448$, 5 clases, pérdida de entropía cruzada ponderada por clase, AdamW y 10 épocas. Se entrenó con 4489 imágenes de EyePACS de pacientes \textbf{que no están en la muestra} (hasta 1500 por grado; 499 más para validación) y se evaluó en la muestra de 1500, igual que el clasificador de biomarcadores. La combinación es una regresión logística con la salida de la CNN y los 14 biomarcadores, con la misma validación cruzada de 5 particiones.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Modelo} & \textbf{AUC RD referible [IC 95\,\%]} & \textbf{Kappa cuadrático} \\
+\midrule
+(a) CNN (imagen) & $0{,}929$ [$0{,}916$--$0{,}940$] & $0{,}771$ [$0{,}750$--$0{,}791$] \\
+(b) Biomarcadores (regresión logística) & $0{,}710$ [$0{,}684$--$0{,}735$] & $0{,}401$\textsuperscript{*} \\
+(c) CNN + biomarcadores & $0{,}930$ [$0{,}918$--$0{,}943$] & --- \\
+\bottomrule
+\end{tabular}
+\caption{E8 completo: CNN, biomarcadores y combinación en la muestra de 1500 (\texttt{results/e8\_cnn\_combinacion.csv}). \textsuperscript{*}Bosque aleatorio de regresión.}
+\label{tab:e8_cnn}
+\end{table}
+
+La CNN supera claramente a los biomarcadores (AUC $0{,}93$ frente a $0{,}71$; kappa $0{,}77$ frente a $0{,}40$), y añadir los biomarcadores a la CNN no mejora el resultado ($0{,}930$ frente a $0{,}929$, intervalos solapados). Es lo esperable: el grado de RD se define por lesiones que la CNN ve en la imagen y que los biomarcadores vasculares no miden. Los biomarcadores aportan \textbf{interpretabilidad} (qué cambia en el árbol vascular), no precisión adicional.
 
 \subsection{Experimento E9: importancia de los biomarcadores}
 
@@ -162,4 +182,13 @@ Importancia por permutación \cite{breiman2001rf} del bosque aleatorio para RD r
     \label{fig:e9}
 \end{figure}
 
-La \textbf{dimensión fractal domina} (caída del AUC de $0{,}079$), seguida a mucha distancia del calibre medio ($0{,}015$) y la DM media ($0{,}006$). Los biomarcadores muy correlacionados entre sí (densidad, número de segmentos) aparecen con poca importancia porque, al permutar uno, el modelo usa la información redundante de los demás. El análisis Grad-CAM de una CNN, también previsto en E9, no se ha realizado.
+La \textbf{dimensión fractal domina} (caída del AUC de $0{,}079$), seguida a mucha distancia del calibre medio ($0{,}015$) y la DM media ($0{,}006$). Los biomarcadores muy correlacionados entre sí (densidad, número de segmentos) aparecen con poca importancia porque, al permutar uno, el modelo usa la información redundante de los demás. 
+
+\paragraph{Grad-CAM.} La Figura~\ref{fig:gradcam} muestra los mapas Grad-CAM \cite{selvaraju2017gradcam} de la CNN en dos imágenes por grado. En los grados avanzados (3 y 4) la activación cae sobre regiones con lesiones visibles (exudados, hemorragias), lejos de los grandes vasos; en los grados 0 y 1 se reparte por el polo posterior. Es una lectura cualitativa de 10 imágenes, pero coincide con lo anterior: la CNN se apoya sobre todo en las lesiones, mientras que los biomarcadores describen el árbol vascular.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_gradcam.png}
+    \caption{Grad-CAM de la CNN (fila inferior) en dos imágenes por grado de la muestra; encima, el grado real y el predicho.}
+    \label{fig:gradcam}
+\end{figure}
