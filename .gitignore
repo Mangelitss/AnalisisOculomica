@@ -37,3 +37,10 @@ desktop.ini
 # Secretos
 .env
 kaggle.json
+
+# Entregas empaquetadas y póster web
+entregas/zips/
+poster_web/node_modules/
+poster_web/dist/
+poster_web/.aistudio/
+!poster_web/src/data/
