@@ -83,3 +83,45 @@ De las pruebas sintéticas y las primeras ejecuciones sobre máscaras reales se 
     \item \textbf{Sesgo aditivo en el calibre:} la transformada de distancia euclídea mide la distancia del píxel central al fondo; multiplicada por 2 cuenta el píxel central dos veces, sobreestimando el grosor en $+1$\,px. Como el error relativo es mayor en vasos estrechos (arterias) que en gruesos (venas), el AVR sufre un ligero desplazamiento hacia arriba ($0{,}666$ frente a $0{,}636$ en la prueba sintética), pero de forma sistemática y consistente en todas las imágenes.
     \item \textbf{Rango de dimensión fractal:} sobre esqueletos a 1024\,px recortados a su caja envolvente, los valores se sitúan entre 1,27 y 1,36 (medianas por grado en EyePACS), por debajo del rango de 1,4--1,5 citado en la Entrega 1. Puede deberse a que a esta resolución faltan los capilares más finos o al recorte a la caja en el conteo de cajas. Como todas las imágenes se miden con el mismo método y a la misma escala, no afecta a la comparación entre grados, pero los valores absolutos no son comparables con otros estudios.
 \end{enumerate}
+
+\subsection{Experimento E4: validación frente a la segmentación manual}
+\label{sec:e4}
+
+En las 200 imágenes de test de FIVES se calcularon los 9 biomarcadores de vasos (los que no necesitan arteria/vena ni disco) con el mismo código y a la misma escala sobre tres máscaras: la manual (referencia), la de la U-Net y la de Frangi (notebook 08). La concordancia se midió con el ICC(2,1) de acuerdo absoluto \cite{koo2016}, con IC al 95\,\% por \textit{bootstrap} (1000 remuestreos), y con gráficos de Bland-Altman.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Biomarcador} & \textbf{ICC U-Net [IC 95\,\%]} & \textbf{$\rho$ U-Net} & \textbf{ICC $\ge 0{,}75$} & \textbf{ICC Frangi} \\
+\midrule
+Densidad vascular & $0{,}976$ [$0{,}967$--$0{,}982$] & $0{,}968$ & \textbf{sí} & $0{,}186$ \\
+Dimensión fractal & $0{,}927$ [$0{,}908$--$0{,}942$] & $0{,}974$ & \textbf{sí} & $0{,}614$ \\
+N.º de segmentos & $0{,}922$ [$0{,}898$--$0{,}941$] & $0{,}949$ & \textbf{sí} & $0{,}407$ \\
+Calibre medio & $0{,}655$ [$0{,}501$--$0{,}784$] & $0{,}722$ & no & $-0{,}009$ \\
+Calibre mediano & $0{,}589$ [$0{,}434$--$0{,}711$] & $0{,}700$ & no & $-0{,}010$ \\
+DM media & $0{,}270$ [$0{,}059$--$0{,}555$] & $0{,}553$ & no & $0{,}004$ \\
+DM ponderada & $0{,}241$ [$0{,}098$--$0{,}589$] & $0{,}632$ & no & $0{,}008$ \\
+DM mediana & $0{,}002$ [$-0{,}307$--$0{,}615$] & $0{,}610$ & no & $0{,}003$ \\
+SOAM & $0{,}251$ [$-0{,}002$--$0{,}507$] & $0{,}415$ & no & $0{,}003$ \\
+\bottomrule
+\end{tabular}
+\caption{Experimento E4: acuerdo entre los biomarcadores medidos sobre la máscara manual y sobre la predicha en el test de FIVES ($n = 200$; \texttt{results/e4\_icc.csv}).}
+\label{tab:e4}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/fig_e4_bland_altman.png}
+    \caption{Bland-Altman de seis biomarcadores: U-Net frente a máscara manual (línea continua: sesgo; discontinuas: límites de acuerdo al 95\,\%).}
+    \label{fig:e4_ba}
+\end{figure}
+
+\begin{itemize}
+    \item \textbf{Pasan el criterio ($\text{ICC} \ge 0{,}75$) con la U-Net:} densidad vascular ($0{,}976$), dimensión fractal ($0{,}927$) y número de segmentos ($0{,}922$), con acuerdo excelente. Son precisamente los biomarcadores con mayor efecto en EyePACS (E6), lo que da solidez a ese resultado.
+    \item \textbf{No pasan:} los calibres ($0{,}59$--$0{,}66$) y la tortuosidad (DM y SOAM, ICC $< 0{,}3$). En la tortuosidad el sesgo es casi nulo (por debajo del 1\,\%) y la correlación es moderada ($\rho = 0{,}42$--$0{,}63$), pero la variación entre imágenes es tan pequeña que cualquier diferencia hunde el ICC. Según el plan, estos biomarcadores no deben usarse como resultado principal en EyePACS, y sus diferencias en E6 (además de efectos muy pequeños) se interpretan con cautela.
+    \item \textbf{Con Frangi no pasa ninguno} (máximo $0{,}61$ en dimensión fractal); la densidad se infraestima un 61\,\% y el calibre un 56\,\%. \textbf{Esto completa $H_1$:} la mejora de la U-Net frente a Frangi no solo se ve en el Dice, sino también en la fiabilidad de los biomarcadores.
+    \item El AVR y los calibres de la zona B no se pudieron validar porque FIVES no tiene anotaciones de arteria/vena.
+\end{itemize}
+

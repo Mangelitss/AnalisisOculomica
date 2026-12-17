@@ -104,14 +104,25 @@
         <div class="kpi"><b>99,4 %</b><span>discos con error<br>&lt; medio radio</span></div>
       </div>
       <p>Localiza la zona B de Knudtson (1–1,5 diámetros de disco), donde se miden CRAE, CRVE y AVR. Método clásico solo: Dice 0,849.</p>
-      <img style="margin-top:12px" src="../memoria_final/figuras/fig_disco_fuentes.png" alt="Disco por fuente">
+    </div>
+      <div class="card">
+      <h2>7. ¿Son fiables los biomarcadores? (E4)<small>ICC(2,1) frente a la máscara manual · test de FIVES, n = 200</small></h2>
+      <table>
+        <tr><th>Biomarcador</th><th class="n">ICC U-Net</th><th class="n">ICC Frangi</th></tr>
+        <tr><td>Densidad vascular</td><td class="n win">0,98</td><td class="n">0,19</td></tr>
+        <tr><td>Dimensión fractal</td><td class="n win">0,93</td><td class="n">0,61</td></tr>
+        <tr><td>N.º de segmentos</td><td class="n win">0,92</td><td class="n">0,41</td></tr>
+        <tr><td>Calibre medio</td><td class="n">0,66</td><td class="n">−0,01</td></tr>
+        <tr><td>Tortuosidad (DM)</td><td class="n">0,27</td><td class="n">0,00</td></tr>
+      </table>
+      <p class="note">Criterio ICC ≥ 0,75: pasan 3 de 9 con la U-Net y ninguno con Frangi. Los que pasan son justo los que más cambian con la RD.</p>
     </div>
   </div>
 
   <!-- Columna 3 -->
   <div class="col">
     <div class="card">
-      <h2>7. Biomarcadores por grado de RD<small>EyePACS · 1500 pacientes · Kruskal-Wallis con corrección de Holm</small></h2>
+      <h2>8. Biomarcadores por grado de RD<small>EyePACS · 1500 pacientes · Kruskal-Wallis con corrección de Holm</small></h2>
       <img src="../memoria_final/figuras/fig_e6_boxplots.png" alt="Biomarcadores por grado">
       <ul style="margin-top:10px">
         <li><b>13 de 14 biomarcadores</b> cambian con el grado.</li>
@@ -121,21 +132,25 @@
       <div class="warn"><b>Control de calidad:</b> la nitidez empeora con el grado, pero al descontarla la asociación se mantiene (dimensión fractal ρ = −0,43 → −0,36).</div>
     </div>
     <div class="card">
-      <h2>8. Clasificador solo con biomarcadores<small>Validación cruzada de 5 particiones · IC 95 % por bootstrap</small></h2>
-      <div class="kpis" style="grid-template-columns: 1fr 1fr">
-        <div class="kpi"><b>0,71</b><span>AUC RD referible (grado ≥ 2)<br>[0,68–0,74]</span></div>
-        <div class="kpi"><b>0,40</b><span>kappa cuadrático, 5 grados<br>[0,36–0,44]</span></div>
-      </div>
+      <h2>9. Clasificar el grado de RD (E8/E9)<small>Muestra de 1500 · IC 95 % por bootstrap · sin pacientes compartidos</small></h2>
+      <table>
+        <tr><th>Modelo</th><th class="n">AUC RD referible</th></tr>
+        <tr><td>CNN (ResNet18, imagen)</td><td class="n win">0,93 [0,92–0,94]</td></tr>
+        <tr><td>Solo biomarcadores</td><td class="n">0,71 [0,68–0,74]</td></tr>
+        <tr><td>CNN + biomarcadores</td><td class="n">0,93 [0,92–0,94]</td></tr>
+      </table>
+      <p class="note" style="margin-bottom:8px">Kappa cuadrático (5 grados): CNN 0,77; biomarcadores 0,40. Grad-CAM: la CNN mira sobre todo lesiones; los biomarcadores aportan interpretabilidad, no precisión.</p>
       <img src="../memoria_final/figuras/fig_e9_importancia.png" alt="Importancia por permutación">
     </div>
     <div class="card dark">
-      <h2>9. Conclusiones</h2>
+      <h2>10. Conclusiones</h2>
       <ul>
         <li>Pipeline reproducible que combina deep learning y procesado clásico (grafo, laplaciana).</li>
         <li>La U-Net duplica el Dice de Frangi y conserva la conectividad que necesitan los biomarcadores.</li>
         <li>La complejidad del árbol vascular (dimensión fractal, densidad) disminuye con la gravedad de la RD; el AVR no.</li>
-        <li>Los biomarcadores predicen la RD referible mejor que el azar (AUC 0,71), con información limitada frente a las lesiones.</li>
-        <li><b>Pendiente:</b> validar los biomarcadores frente a anotación manual (ICC), CNN + Grad-CAM y AutoMorph.</li>
+        <li>Los biomarcadores predicen la RD referible mejor que el azar (AUC 0,71), pero la CNN llega a 0,93.</li>
+        <li>Densidad, dimensión fractal y n.º de segmentos son fiables (ICC ≥ 0,92) y son los que más se asocian a la RD.</li>
+        <li><b>Pendiente:</b> validar el AVR (sin anotación A/V en FIVES), DRIVE/CHASE y AutoMorph.</li>
       </ul>
     </div>
   </div>

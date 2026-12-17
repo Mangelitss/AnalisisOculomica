@@ -1,0 +1,5 @@
+modelo,metrica,valor,ic_lo,ic_hi
+(a) CNN (imagen),AUC RD referible,0.929,0.916,0.940
+(b) Biomarcadores (reg. logística),AUC RD referible,0.710,0.684,0.735
+(c) CNN + biomarcadores,AUC RD referible,0.930,0.918,0.943
+(a) CNN (imagen),kappa cuadrático 5 grados,0.771,0.750,0.791
