@@ -1,0 +1,4 @@
+modelo,tarea,metrica,valor,ic_lo,ic_hi
+Regresión logística,RD referible (grado >= 2),AUC,0.7101555555555557,0.6837994705811075,0.736500346751717
+Bosque aleatorio,RD referible (grado >= 2),AUC,0.7047999999999999,0.6796517150401317,0.7305826674899188
+Bosque aleatorio (regresión),Grado 0-4,kappa cuadrático,0.40069084628670126,0.35955277291445215,0.44031241807574395

@@ -1,0 +1,166 @@
+\chapter{Ejemplos}
+\label{sec:ejemplos}
+
+Lorem ipsum dolor sit amet consectetur adipiscing elit eu, pharetra primis diam fames vel vulputate tortor, vivamus habitant imperdiet vitae odio ligula aptent. Etiam tempus cursus curae nisl dapibus dictum condimentum tellus ullamcorper cras habitant, aliquet luctus metus commodo ridiculus imperdiet aliquam quis scelerisque mollis, eget lectus euismod iaculis fringilla nam augue ante sollicitudin ultrices. Mauris ridiculus id curabitur nulla dictum felis bibendum velit phasellus, luctus dignissim senectus interdum rhoncus pretium porta mus neque, ad ac sodales est ornare massa per erat.
+
+
+\section{Texto}
+\label{sec:Texto1}
+
+Lorem ipsum dolor sit amet consectetur adipiscing elit eu, pharetra primis diam fames vel vulputate tortor, vivamus habitant imperdiet vitae odio ligula aptent. Etiam tempus cursus curae nisl dapibus dictum condimentum tellus ullamcorper cras habitant, aliquet luctus metus commodo ridiculus imperdiet aliquam quis scelerisque mollis, eget lectus euismod iaculis fringilla nam augue ante sollicitudin ultrices. Mauris ridiculus id curabitur nulla dictum felis bibendum velit phasellus, luctus dignissim senectus interdum rhoncus pretium porta mus neque, ad ac sodales est ornare massa per erat.
+
+Nisl dui risus volutpat habitant praesent augue torquent magnis sapien vestibulum, tortor pretium non faucibus massa porta urna platea etiam, hendrerit hac vel pulvinar imperdiet facilisi convallis placerat potenti. Mattis posuere risus vulputate fringilla erat platea, vivamus ultricies nascetur praesent phasellus primis augue, dignissim class porttitor suspendisse vehicula. Pharetra euismod felis mattis blandit dui curae cursus porta, auctor sapien ullamcorper commodo fames hac arcu, erat ut penatibus ad varius iaculis id.
+
+\subsection{Texto 2}
+\label{sec:Texto2}
+
+\textbf{negrita}, en \textit{cursiva}, \texttt{texto monoespaciado}, \underline{texto subrayado} o \textcolor{blue}{texto de color azul}.
+
+Estamos en el Apartado \ref{sec:ejemplos}. 
+
+Estamos en el Apartado \ref{sec:Texto1}.
+
+Estamos en el Apartado \ref{sec:Texto2}.
+
+También podemos incluir un enlace:\href{https://www.ua.es/es/}{Universidad de Alicante}.
+
+
+\begin{center}
+  \fcolorbox{azul}{azul!5}{
+    \begin{minipage}{\linewidth}
+      \textbf{\textcolor{azul}{Información importante}} Nisl dui risus volutpat habitant praesent augue torquent magnis sapien vestibulum, tortor pretium non faucibus massa porta urna platea etiam, hendrerit hac vel pulvinar imperdiet facilisi convallis placerat potenti. Mattis posuere risus vulputate fringilla erat platea, vivamus ultricies nascetur praesent phasellus primis augue, dignissim class porttitor suspendisse vehicula. Pharetra euismod felis mattis blandit dui curae cursus porta, auctor sapien ullamcorper commodo fames hac arcu, erat ut penatibus ad varius iaculis id.
+    \end{minipage}%
+  }
+\end{center}
+
+\subsection{Texto 3}
+
+{\tiny Texto diminuto.}
+
+{\scriptsize Texto muy pequeño.}
+
+{\footnotesize Texto de tamaño de nota al pie.}
+{\small Texto pequeño.}
+
+{\normalsize Texto normal.}
+
+{\large Texto grande.}
+
+{\Large Texto más grande.}
+
+{\LARGE Texto todavía más grande.}
+
+{\huge Texto muy grande.}
+
+{\Huge Texto de tamaño máximo.}
+
+\section{Tablas}
+
+La tabla~\ref{tab:ejemplo} Nisl dui risus volutpat habitant praesent augue torquent magnis sap.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Comparación de métodos.}
+  \label{tab:ejemplo}
+  \rowcolors{2}{azul!5}{white}
+  \begin{tabularx}{\linewidth}{l X r r} 
+    \toprule
+    \rowcolor{azul!15}
+    \textbf{Método} &
+    \textbf{Descripción} &
+    \textbf{Tiempo (s)} &
+    \textbf{Error} \\
+    \midrule
+    A & Procesamiento básico de la imagen.& 1.20 & 0.15 \\
+    B & Filtrado previo para reducir el ruido.& 1.80 & 0.09 \\
+    C & Filtrado y ajuste de los parámetros del método.& 2.10 & \textbf{0.06} \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Listas}
+
+Lista numerada:
+\begin{enumerate}
+  \item Preparar los datos.
+  \item Aplicar el procedimiento.
+  \item Analizar los resultados.
+\end{enumerate}
+
+Lista con puntos:
+\begin{itemize}
+  \item Imágenes de entrada.
+  \item Parámetros del método.
+  \item Resultados obtenidos.
+\end{itemize}
+
+Lista de definiciones: 
+\begin{description}
+  \item[Entrada:] imagen que se desea procesar.
+  \item[Procesamiento:] operaciones aplicadas a la imagen.
+  \item[Salida:] imagen resultante.
+\end{description}
+
+\section{Matemáticas}
+
+Podemos escribir una expresión dentro del texto, como \( y = 2x + 1 \), o una ecuación numerada:
+
+\begin{equation}
+  \bar{x} = \frac{1}{N}\sum_{i=1}^{N} x_i
+  \label{eq:media_ejemplo}
+\end{equation}
+
+La ecuación~\eqref{eq:media_ejemplo} calcula la media de \(N\) valores.
+
+\section{Código}
+
+El siguiente código en Python calcula una media:
+
+\begin{lstlisting}[language=Python]
+valores = [2, 4, 6, 8]
+media = sum(valores) / len(valores)
+print(media)
+\end{lstlisting}
+
+\section{Figuras}
+
+\subsection{Una figura}
+
+La figura~\ref{fig:imagen} muestra una imagen de ejemplo.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\linewidth]{PET.jpg}
+  \caption{Descripción de la imagen.}
+  \label{fig:imagen}
+\end{figure}
+
+\subsection{Una figura con dos subfiguras}
+
+La figura~\ref{fig:comparacion} compara la imagen original con el resultado del procesamiento.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{subfigure}[b]{0.33\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{MRI.jpg}
+    \caption{Imagen original.}
+    \label{fig:original}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.4\linewidth}
+    \centering
+    \includegraphics[width=\linewidth]{TC.jpg}
+    \caption{Imagen procesada.}
+    \label{fig:procesada}
+  \end{subfigure}
+
+  \caption{Comparación antes y después del procesamiento.}
+  \label{fig:comparacion}
+\end{figure}
+
+Podemos referirnos individualmente a la figura~\ref{fig:original} o a la figura~\ref{fig:procesada}.
+
+\section{Bibliografía}
+
+Nisl dui risus volutpat augue torquent magnis sapien vestibulum \cite{vonRueden2021}. Nisl dui risus volutpat habitant praesent augue torquent magnis sapien vestibulum \cite{Cui2023} praesent augue torquent magnis sapien vestibulum\cite{Sirocchi2024}is \cite{Sirocchi2024,Cui2023}

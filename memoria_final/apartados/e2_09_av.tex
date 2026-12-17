@@ -1,0 +1,97 @@
+% ==============================================================================
+\section{Arteria/vena: U-Net de tres clases}
+\label{sec:e2_av}
+% ==============================================================================
+
+Sin separación entre arterias y venas no hay AVR: el CRAE se calcula con las arterias y el CRVE con las venas. Este bloque (notebook 03, clase \code{AVSegmenter} de \code{src/av\_disc.py}, bloque de Mangel) sustituye la transferencia de RRWNet y AutoMorph prevista en la Entrega 1 por un modelo propio, por los motivos explicados en la sección~\ref{sec:e2_cambios}.
+
+\subsection{Diseño}
+
+\paragraph{Clases y conversión de etiquetas.} Cada píxel recibe una sola etiqueta: \textbf{0 fondo, 1 arteria, 2 vena y 255 ignorar}. El cargador entiende dos formatos:
+\begin{itemize}
+    \item \textbf{Dos máscaras binarias} (LES-AV en SMDG): blanco en la de arterias $\rightarrow$ arteria; blanco en la de venas $\rightarrow$ vena; blanco en las dos a la vez (cruce) $\rightarrow$ ignorar.
+    \item \textbf{Una máscara en color} (RITE, RAV): rojo $\rightarrow$ arteria; azul $\rightarrow$ vena; magenta (cruce marcado en las dos capas, como en RAV), verde (cruce en RITE) y blanco (dudoso) $\rightarrow$ ignorar.
+\end{itemize}
+Los píxeles ignorados no cuentan ni en la pérdida ni en las métricas, porque no tienen una única respuesta correcta. La Figura~\ref{fig:lesav_etiqueta} es la comprobación visual de la conversión.
+
+\paragraph{Escala y entrada.} Se usa el mismo \code{preprocess()} con el \textbf{mismo tamaño que la U-Net de vasos} (FOV de 1024\,px), para que las dos redes vean los vasos con el mismo grosor. La etiqueta se recorta con el mismo \code{bbox} y se reescala con \code{INTER\_NEAREST}, porque son clases (la media entre arteria y vena no es nada). La entrada es el \textbf{RGB} recortado, no el verde: \textbf{el color es la pista principal}, ya que las arterias son más claras y rojizas que las venas. Por eso el aumento de datos \textbf{no modifica el tono}.
+
+\paragraph{Aprendizaje por transferencia desde la U-Net de vasos.} Se copian de la U-Net de vasos \textbf{todas las capas con la misma forma}. Solo se inicializan al azar la primera (que pasa de 1 canal a 3 canales RGB) y la última (de 1 salida a 3). La red ya sabe dónde hay vasos y solo tiene que aprender a distinguirlos, algo decisivo con 14 imágenes de entrenamiento.
+
+\paragraph{Pérdida.} Entropía cruzada que ignora los píxeles 255, más $1 -$ el Dice medio de arteria y vena:
+\begin{equation}
+    \mathcal{L}_{\text{A/V}} = \text{CE}_{\neg 255} + \left(1 - \tfrac{1}{2}\left(\text{Dice}_{\text{arteria}} + \text{Dice}_{\text{vena}}\right)\right).
+\end{equation}
+El Dice se calcula solo sobre las clases de vaso para que el fondo, que domina en número de píxeles, no se lleve el aprendizaje.
+
+\paragraph{Entrenamiento.} Parches de 512 (16 por imagen y época), Adam con tasa $10^{-4}$, lotes de 8, AMP, hasta 200 épocas con \textbf{paciencia 30} (con tan pocas imágenes el Dice de validación oscila mucho entre épocas) y \code{best.pt} según el Dice medio de arteria y vena en validación.
+
+\paragraph{Métricas.} Se calculan por imagen, al tamaño original, dentro del FOV y sin cruces ni dudosos:
+\begin{itemize}
+    \item \code{dice\_arteria}, \code{dice\_vena}: la red decide fondo, arteria o vena (de extremo a extremo).
+    \item \code{acc\_av}: de los píxeles que son vaso en la máscara manual, fracción clasificada correctamente como arteria o vena. Mide la \textbf{separación arteria/vena por sí sola}, sin mezclarla con la detección del vaso; es la métrica habitual en la literatura de clasificación A/V.
+    \item \code{sens\_arteria}, \code{sens\_vena}: fracción de píxeles de cada clase bien clasificados.
+\end{itemize}
+
+\paragraph{Dos modos de uso.} \code{predict\_av} puede dejar que la red decida también qué es vaso, o recibir la máscara de la U-Net de vasos (entrenada con 510 imágenes) y limitarse a clasificar cada píxel de vaso. El segundo modo es el que usa el \textit{pipeline}, porque así arterias, venas y resto de biomarcadores salen de la misma máscara de vasos.
+
+\subsection{Resultados}
+
+El entrenamiento (versión guardada en Kaggle) duró 168 épocas de unos 11\,s. La mejor fue la \textbf{137}, con un Dice de validación de 0,811 en arterias y 0,817 en venas (media 0,814). Partir de los pesos de vasos aceleró mucho el aprendizaje: en unas 20 épocas el Dice ya estaba en torno a 0,73--0,75. Las pérdidas de entrenamiento y validación bajan juntas con una separación pequeña: no hay sobreajuste fuerte pese a las 14 imágenes (Figura~\ref{fig:av_curvas}).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/av_curvas_kaggle.png}
+    \caption{Curvas de entrenamiento de la U-Net de arteria/vena (salida del notebook 03 en Kaggle): pérdida de entrenamiento y validación, y Dice de arterias y venas en validación por época. Tabla en el Anexo~\ref{anx:av_hist}.}
+    \label{fig:av_curvas}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Métrica} & \textbf{Media $\pm$ desv.} & \textbf{Rango} \\
+\midrule
+\textbf{acc A/V} & $\mathbf{0{,}898 \pm 0{,}021}$ & 0,878 -- 0,928 \\
+Dice arteria & $0{,}753 \pm 0{,}012$ & 0,743 -- 0,769 \\
+Dice vena & $0{,}809 \pm 0{,}022$ & 0,782 -- 0,835 \\
+Sensibilidad arteria & $0{,}869 \pm 0{,}035$ & \\
+Sensibilidad vena & $0{,}924 \pm 0{,}018$ & \\
+\bottomrule
+\end{tabular}
+\caption{U-Net de arteria/vena en el test de LES-AV (4 imágenes, \texttt{results/av\_unet\_test.csv}). Valores por imagen en el Anexo~\ref{anx:av_img}.}
+\label{tab:av_test}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/av_test_lesav17.png}\\[2pt]
+    \includegraphics[width=\textwidth]{figuras/av_test_lesav10.png}
+    \caption{Imágenes de test de LES-AV: mejor (\texttt{LES-AV-17}, acc A/V 0,928, arriba) y peor (\texttt{LES-AV-10}, 0,878, abajo). Imagen, etiqueta manual y predicción; rojo arteria, azul vena (salida del notebook 03).}
+    \label{fig:av_test}
+\end{figure}
+
+\subsection{Interpretación}
+
+\begin{itemize}
+    \item \textbf{La separación arteria/vena funciona:} casi 9 de cada 10 píxeles de vaso reciben la clase correcta.
+    \item \textbf{Las venas se clasifican mejor que las arterias} (sensibilidad 0,924 frente a 0,869), coherente con que las venas son más gruesas y oscuras y las arterias finas se confunden más.
+    \item \textbf{El Dice es menor que \code{acc\_av} por la detección, no por la clasificación:} el Dice castiga también los vasos no detectados, y en la Figura~\ref{fig:av_test} se ve que lo que falta son sobre todo capilares finos. En los vasos grandes, que son los que se usan para el AVR, la clasificación coincide casi entera con la manual.
+\end{itemize}
+
+\subsection{Limitaciones y el problema de la coherencia}
+
+\begin{enumerate}
+    \item \textbf{Test muy pequeño:} 4 imágenes de un único conjunto. La desviación es pequeña, pero con $n = 4$ no se pueden hacer contrastes con significación.
+    \item \textbf{Resolución de LES-AV en SMDG:} a 512\,px, el preprocesado lo amplía al doble y los vasos llegan más gruesos y borrosos que en FIVES.
+    \item \textbf{Falta de coherencia en otro dominio.} Al aplicar el modelo a FIVES (sin etiquetas de arteria/vena), un mismo vaso cambia de clase a mitad de su recorrido: en \code{100\_D} un vaso grueso sale mitad rojo y mitad azul, y en \code{101\_G} varios vasos alternan de color a lo largo de su trazado (Figura~\ref{fig:av_fives}). Es efecto del \textbf{cambio de dominio} (otra cámara y otra resolución). Para el AVR es grave: un vaso con dos clases aporta un trozo al CRAE y otro al CRVE. Este problema motivó el posproceso de la sección siguiente.
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{figuras/av_fives_100D.png}\\[2pt]
+    \includegraphics[width=\textwidth]{figuras/av_fives_101G.png}
+    \caption{Aplicación a FIVES (\texttt{100\_D} arriba, \texttt{101\_G} abajo): máscara manual de vasos, máscara de la U-Net de vasos y clasificación píxel a píxel de la red de arteria/vena sobre esos vasos. Se aprecian vasos que cambian de clase a mitad de recorrido (salida del notebook 03).}
+    \label{fig:av_fives}
+\end{figure}

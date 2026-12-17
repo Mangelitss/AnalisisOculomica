@@ -1,0 +1,105 @@
+% ==============================================================================
+\section{Línea base clásica: filtro de Frangi}
+\label{sec:e2_frangi}
+% ==============================================================================
+
+Para poder afirmar que la U-Net funciona bien hace falta compararla con algo. La referencia clásica es el filtro de Frangi \cite{frangi1998} (notebook 04 y \code{src/classic.py}, bloque de Paco). No aprende nada: solo hay que elegir sus parámetros, y se eligieron con el mismo rigor que los de la U-Net.
+
+\subsection{Formulación}
+
+El filtro analiza la matriz hessiana $\mathbf{H}_\sigma$ (segundas derivadas de la imagen suavizada con una gaussiana de desviación $\sigma$) en cada píxel. Sean $|\lambda_1| \le |\lambda_2|$ sus autovalores. En una estructura tubular, $\lambda_1 \approx 0$ (a lo largo del vaso la intensidad apenas cambia) y $|\lambda_2|$ es grande (a través del vaso cambia mucho). La respuesta a la escala $\sigma$ es
+\begin{equation}
+    \mathcal{V}_\sigma =
+    \begin{cases}
+        0 & \text{si } \lambda_2 < 0 \\
+        \exp\!\left(-\dfrac{R_B^2}{2\beta^2}\right)\left(1 - \exp\!\left(-\dfrac{S^2}{2c^2}\right)\right) & \text{en otro caso}
+    \end{cases}
+    \qquad R_B = \frac{|\lambda_1|}{|\lambda_2|}, \quad S = \sqrt{\lambda_1^2 + \lambda_2^2},
+\end{equation}
+donde $R_B$ distingue tubos de manchas, $S$ (la ``estructuralidad'') distingue estructuras del fondo uniforme, y la condición de signo selecciona tubos oscuros sobre fondo claro (\code{black\_ridges=True}), que es como se ven los vasos en el canal verde. La respuesta final es el máximo sobre las escalas: $\mathcal{V} = \max_\sigma \mathcal{V}_\sigma$. Cada $\sigma$ corresponde aproximadamente al radio de vaso que se busca.
+
+\subsection{Cadena de procesado}
+
+\code{compute\_frangi\_response}: recorte al FOV $\rightarrow$ reescalado a FOV de 1024\,px $\rightarrow$ verde + CLAHE $\rightarrow$ relleno con la mediana fuera del FOV (para que el borde no responda como un vaso) $\rightarrow$ \code{skimage.filters.frangi} $\rightarrow$ \textbf{normalización} dentro del FOV $\rightarrow$ vuelta al tamaño original. La binarización (\code{binarize\_frangi}) aplica un umbral global o por histéresis, elimina los objetos de menos de 80 píxeles y recorta al FOV.
+
+\subsection{Evolución en tres versiones}
+
+\paragraph{Versión 1 (estructura inicial).} Escalas $\sigma$ de 1 a 7, respuesta normalizada dividiendo por su \textbf{máximo} dentro del FOV y umbral global elegido en validación.
+
+\paragraph{Versión 2: normalización por percentil.} Dividir por el máximo resultó frágil: un solo punto con respuesta muy alta (típicamente el \textbf{borde del disco óptico}) aplasta todos los vasos hacia 0, y el umbral óptimo cambia mucho de una imagen a otra. La función \code{normalize\_response} admite ahora el máximo, un \textbf{percentil} (99,5 o 99, recortando a 1) o ninguna normalización. La respuesta cruda de validación se guarda en \code{.npy} (float32, sin pérdida) para probar normalizaciones y umbrales sin repetir el filtro, que es lo lento.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c c}
+\toprule
+\textbf{Normalización} & \textbf{Mejor umbral} & \textbf{Dice validación} \\
+\midrule
+Máximo & 0,03 & 0,4365 \\
+Percentil 99,5 & 0,14 & 0,4537 \\
+\textbf{Percentil 99} & \textbf{0,18} & \textbf{0,4560} \\
+\bottomrule
+\end{tabular}
+\caption{Frangi v2: comparación de normalizaciones (escalas 1--7, umbral global, 90 imágenes de validación).}
+\label{tab:frangi_v2}
+\end{table}
+
+Con percentil 99 y umbral 0,18, el test dio un Dice de $0{,}426 \pm 0{,}148$ (sensibilidad 0,43, especificidad 0,938, clDice 0,39).
+
+\paragraph{Versión 3: histéresis y escalas finas.} El objetivo era que la comparación con la U-Net ($H_1$) no se pudiera criticar como un enfrentamiento contra un rival débil puesto a propósito: había que darle a Frangi sus mejores opciones razonables.
+\begin{itemize}
+    \item \textbf{Dos juegos de escalas:} 1 a 7 (el del plan) y \textbf{0,5 a 6 en pasos de 0,5}, más finas, pensadas para los capilares.
+    \item \textbf{Umbral por histéresis} (\code{apply\_hysteresis\_threshold}, la misma idea que el detector de bordes de Canny): los píxeles por encima del umbral alto son semillas seguras; los que están entre el bajo y el alto solo se aceptan si están conectados a una semilla. Así se siguen los vasos finos que salen de un vaso claro sin aceptar manchas sueltas. Umbral bajo igual a 0,3, 0,5 o 0,7 veces el alto; umbral alto de 0,06 a 0,80 en pasos de 0,02.
+    \item \textbf{Búsqueda en dos fases:} (A) umbral global con todas las normalizaciones y ambos juegos de escalas; (B) histéresis con la mejor normalización de cada juego. Gana la configuración con mejor Dice medio de validación, que se guarda en \code{results/frangi\_umbral.json} junto con la tabla completa. Si el óptimo cae en un extremo del barrido, el notebook avisa.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{figuras/fig_frangi_val.png}
+    \caption{Las 12 configuraciones de Frangi comparadas en validación (\texttt{results/frangi\_umbral.json}). Gana escalas 0,5--6, percentil 99 y umbral global 0,54. Las dos últimas tienen el óptimo en el borde del barrido de umbrales. Tabla completa en el Anexo~\ref{anx:frangi}.}
+    \label{fig:frangi_val}
+\end{figure}
+
+\subsection{Resultados en test}
+
+La configuración elegida (escalas 0,5--6, percentil 99, umbral global 0,54, objetos de al menos 80\,px) se aplicó una sola vez al test.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{l c}
+\toprule
+\textbf{Métrica} & \textbf{Media $\pm$ desv.} \\
+\midrule
+Dice & $0{,}439 \pm 0{,}160$ \\
+IoU & $0{,}294 \pm 0{,}127$ \\
+Sensibilidad & $0{,}410 \pm 0{,}168$ \\
+Especificidad & $0{,}958 \pm 0{,}028$ \\
+Exactitud & $0{,}908 \pm 0{,}024$ \\
+clDice & $0{,}405 \pm 0{,}146$ \\
+\bottomrule
+\end{tabular}
+\hspace{0.5cm}
+\begin{tabular}{l c c c c}
+\toprule
+\textbf{Enfermedad} & \textbf{Dice} & \textbf{clDice} & \textbf{Sens.} & \textbf{Espec.} \\
+\midrule
+DMAE & $0{,}519 \pm 0{,}148$ & 0,483 & 0,491 & 0,960 \\
+Sano & $0{,}479 \pm 0{,}090$ & 0,438 & 0,412 & 0,963 \\
+RD & $0{,}401 \pm 0{,}146$ & 0,368 & 0,391 & 0,952 \\
+Glaucoma & $0{,}357 \pm 0{,}189$ & 0,330 & 0,347 & 0,957 \\
+\bottomrule
+\end{tabular}
+\caption{Frangi v3 en el test de FIVES (200 imágenes): global y por enfermedad.}
+\label{tab:frangi_test}
+\end{table}
+
+\subsection{Conclusiones sobre Frangi}
+
+\begin{itemize}
+    \item \textbf{La histéresis no aporta} frente al umbral global (0,4589 frente a 0,4589 en validación). Que una búsqueda amplia no encuentre nada mejor \textbf{refuerza} que la línea base está bien ajustada: el límite es del propio filtro, no de nuestros parámetros.
+    \item \textbf{Las escalas finas ayudan un poco:} de 0,4560 a 0,4589 en validación y de 0,426 a 0,439 en test.
+    \item \textbf{El fallo principal es la sensibilidad (0,41):} Frangi pierde la mayoría de los píxeles de vaso, sobre todo capilares y vasos de bajo contraste. Además responde a bordes (disco óptico, borde del FOV) y a lesiones, como anticipaba la Entrega 1.
+    \item \textbf{La exactitud engaña:} con alrededor de un 10\,\% de píxeles de vaso, clasificar todo como fondo ya daría una exactitud cercana a 0,90. Frangi tiene 0,908 con un Dice de 0,439; por eso la exactitud no es una métrica principal en este proyecto.
+    \item \textbf{Glaucoma y RD son los peores grupos.} En RD la especificidad es la más baja (0,952): hemorragias y exudados producen falsos vasos. Glaucoma tiene la mayor dispersión; sus peores imágenes son \code{122\_G} (Dice 0,009), \code{123\_G} (0,019), \code{103\_G} (0,041) y \code{121\_G} (0,045).
+\end{itemize}

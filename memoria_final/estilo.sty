@@ -1,0 +1,100 @@
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{estilo}
+
+% Idioma y tipografía
+\RequirePackage[T1]{fontenc}
+\RequirePackage[utf8]{inputenc}
+\RequirePackage[spanish]{babel}
+\RequirePackage{lmodern}
+
+% Tamaño de página y márgenes
+\RequirePackage[a4paper,margin=2.5cm,headheight=32pt]{geometry}
+
+\RequirePackage{graphicx} % Imágenes
+\graphicspath{{figuras/}}
+\RequirePackage{amsmath,amssymb} % Matemáticas
+\RequirePackage{booktabs,tabularx} % Tablas
+\addto\captionsspanish{
+  \renewcommand{\tablename}{Tabla}
+  \renewcommand{\listtablename}{Índice de tablas}}
+\RequirePackage{caption,subcaption} % Pies de figuras y subfiguras
+\RequirePackage{enumitem} % Listas
+\RequirePackage[table]{xcolor} % Colores
+\definecolor{azul}{HTML}{164E73}
+\RequirePackage{titlesec}
+
+\titleformat{\chapter}[block]
+  {\LARGE\bfseries}
+  {\thechapter}
+  {0.5em}
+  {}
+
+\RequirePackage{listings} % Código fuente
+\lstset{
+  basicstyle=\ttfamily\small\itshape,
+  backgroundcolor=\color{black!5},
+  frame=single,
+  rulecolor=\color{black!20},
+  breaklines=true,
+  showstringspaces=false,
+  literate=
+    {á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1
+    {ó}{{\'o}}1 {ú}{{\'u}}1 {ñ}{{\~n}}1
+    {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1
+    {Ó}{{\'O}}1 {Ú}{{\'U}}1 {Ñ}{{\~N}}1
+    {ü}{{\"u}}1 {Ü}{{\"U}}1
+    {¿}{{?`}}1 {¡}{{!`}}1
+}
+
+\RequirePackage{tocloft} % Indice después del título 
+\RequirePackage[hidelinks]{hyperref} % Enlaces e índices navegables
+
+% Párrafos
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+\raggedbottom
+
+% Datos: se pueden modificar en datos.tex
+\newcommand{\TituloPractica}{Título de la práctica}
+\newcommand{\Asignatura}{Asignatura}
+\newcommand{\Titulacion}{Titulación}
+\newcommand{\Curso}{Curso académico}
+\newcommand{\Universidad}{Universidad}
+\newcommand{\Autor}{Nombre y apellidos}
+\newcommand{\Grupo}{Grupo de prácticas}
+\newcommand{\FechaEntrega}{\today}
+
+% Cabecera y pie de página
+\RequirePackage{fancyhdr}
+
+\fancypagestyle{plain}{
+  \fancyhf{}
+  \fancyhead[L]{\footnotesize
+    \Asignatura}
+  \fancyhead[R]{\footnotesize
+    \Universidad\\
+    \Titulacion}
+  \fancyfoot[C]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}}
+
+\pagestyle{plain}
+
+% Título compacto al principio de la primera página
+\newcommand{\CrearPortada}{
+\vspace*{-0.5cm}
+  \begin{center}
+    {\LARGE\bfseries \TituloPractica\par}
+
+    \medskip
+    {\normalsize \Autor\par}
+
+    \smallskip
+    {\small Grupo: \Grupo\par}
+
+    \smallskip
+    {\small \FechaEntrega\par}
+  \end{center}
+
+  \vspace{0.5cm}
+}
+\endinput

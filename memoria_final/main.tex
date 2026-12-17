@@ -1,0 +1,85 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{longtable} % añadido en la Entrega 2 (tablas largas); va antes de hyperref
+\usepackage{hyperref}
+\usepackage{geometry}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{enumitem}
+
+\geometry{margin=2.5cm}
+
+% Macro para remarcar todos los cambios y ampliaciones solicitados por el profesor.
+% Para generar la versión definitiva sin marcas de color, sustituir por: \newcommand{\cambio}[1]{#1}
+\newcommand{\cambio}[1]{\textcolor{blue!75!black}{#1}}
+
+% --- Macros añadidas en la Entrega 2 ---
+% Resultados que todavía no existen (ejecuciones pendientes). Buscar "\pendiente" para completarlos.
+\newcommand{\pendiente}[1]{\textcolor{red!70!black}{\textbf{[Pendiente:} #1\textbf{]}}}
+% Nombres de ficheros, funciones y variables del código
+\newcommand{\code}[1]{\texttt{#1}}
+
+\title{\textbf{Oculómica: Extracción de parámetros vasculares y riesgo microvascular}\\
+\large Entrega 2: Desarrollo, implementación y resultados\\
+\normalsize (incluye, sin modificaciones, la Entrega 1: Análisis, especificación y diseño metodológico)}
+\author{Miguel Ángel Amorós, Joel Gomaríz, Jorge Viudes y Francisco Vivancos}
+\date{Diciembre de 2026}
+
+\begin{document}
+
+\maketitle
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+\input{apartados/e2_00_nota}
+
+% ==============================================================================
+% PARTE I: ENTREGA 1 (texto original, sin ninguna modificación)
+% ==============================================================================
+\part{Entrega 1: análisis, especificación y diseño metodológico}
+\input{apartados/entrega1}
+
+% ==============================================================================
+% PARTE II: ENTREGA 2
+% ==============================================================================
+\part{Entrega 2: desarrollo, implementación y resultados}
+\input{apartados/e2_01_resumen}
+\input{apartados/e2_02_cambios}
+\input{apartados/e2_03_infraestructura}
+\input{apartados/e2_04_datos}
+\input{apartados/e2_05_preproc_calidad}
+\input{apartados/e2_06_frangi}
+\input{apartados/e2_07_unet}
+\input{apartados/e2_08_e1}
+\input{apartados/e2_09_av}
+\input{apartados/e2_10_coherencia}
+\input{apartados/e2_11_disco}
+\input{apartados/e2_12_biomarcadores}
+\input{apartados/e2_13_eyepacs}
+\input{apartados/e2_14_estado}
+\input{apartados/e2_15_decisiones}
+\input{apartados/e2_16_incidencias}
+\input{apartados/e2_17_discusion}
+\input{apartados/e2_18_conclusiones}
+
+\appendix
+\input{apartados/e2_anexos}
+
+% ==============================================================================
+% Bibliografía: referencias de la Entrega 1 (sin cambios) + referencias nuevas
+% ==============================================================================
+\begin{thebibliography}{99}
+\input{apartados/bib_entrega1}
+\input{apartados/bib_entrega2}
+\end{thebibliography}
+
+\end{document}

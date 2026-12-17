@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Oculómica · póster</title>
+<style>
+  @page { size: 1684px 2382px; margin: 0; }
+  :root { --ink:#191919; --ink2:#555; --navy:#0f172a; --blue:#257de0; --orange:#f47230; --card:#f5f7fa; --line:#e3e7ee; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1684px; height: 2382px; background: #fff; color: var(--ink);
+    font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  header { background: var(--navy); color: #fff; padding: 46px 60px 38px; height: 318px; }
+  header .curso { color: #8ec5ff; font-size: 19px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
+  header h1 { font-size: 58px; line-height: 1.1; margin: 14px 0 14px; font-weight: 800; }
+  header .sub { font-size: 25px; color: #cbd5e1; }
+  header .autores { font-size: 22px; margin-top: 16px; font-weight: 600; }
+  main { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 30px; padding: 30px 46px 0; height: 1984px; }
+  .col { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+  .card { background: var(--card); border-radius: 18px; padding: 24px 26px; border: 1px solid var(--line); }
+  .card.dark { background: var(--navy); color: #fff; border: none; }
+  h2 { font-size: 27px; margin-bottom: 12px; font-weight: 750; }
+  h2 small { display: block; font-size: 17px; color: var(--ink2); font-weight: 400; margin-top: 4px; }
+  .dark h2 small { color: #cbd5e1; }
+  p, li { font-size: 19px; line-height: 1.42; }
+  ul { padding-left: 24px; } li { margin: 4px 0; }
+  img { width: 100%; display: block; border-radius: 8px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; font-size: 18px; margin: 6px 0 4px; }
+  th { background: var(--navy); color: #fff; text-align: left; padding: 8px 10px; font-weight: 600; }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .win { color: var(--blue); font-weight: 700; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 8px 0 10px; }
+  .kpi { background: #fff; border-radius: 12px; padding: 12px 10px; text-align: center; border: 1px solid var(--line); }
+  .kpi b { display: block; white-space: nowrap; font-size: 34px; line-height: 1.05; color: var(--navy); }
+  .kpi span { font-size: 15px; color: var(--ink2); }
+  .note { font-size: 16px; color: var(--ink2); margin-top: 8px; }
+  .callout { background: var(--blue); color: #fff; border-radius: 12px; padding: 12px 16px; font-size: 19px; margin-top: 10px; }
+  .warn { background: #fff4ec; border-left: 6px solid var(--orange); padding: 10px 14px; border-radius: 8px; font-size: 17px; margin-top: 10px; }
+  footer { height: 80px; padding: 22px 60px; font-size: 16px; color: var(--ink2); border-top: 1px solid var(--line); margin-top: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="curso">Análisis y Procesado de Imágenes Clínicas</div>
+  <h1>Oculómica: extracción automatizada de parámetros vasculares y riesgo microvascular</h1>
+  <div class="sub">De la retinografía a 14 biomarcadores vasculares: segmentación, arteria/vena, disco óptico y análisis por grado de retinopatía diabética</div>
+  <div class="autores">Miguel Ángel Amorós · Joel Gomaríz · Jorge Viudes · Francisco Vivancos</div>
+</header>
+
+<main>
+  <!-- Columna 1 -->
+  <div class="col">
+    <div class="card">
+      <h2>1. Pregunta y objetivo</h2>
+      <p>La retina es la única ventana no invasiva a la microcirculación. <b>¿Cambian los biomarcadores vasculares medidos automáticamente con la gravedad de la retinopatía diabética (RD) y ayudan a clasificarla?</b></p>
+      <p style="margin-top:8px">Objetivo: un sistema reproducible que lleve una retinografía en color hasta 14 biomarcadores (tortuosidad, densidad, dimensión fractal, calibres CRAE/CRVE y AVR).</p>
+    </div>
+    <div class="card">
+      <h2>2. Sistema implementado<small>src/pipeline.py · misma escala (FOV a 1024 px) para todos los métodos</small></h2>
+      <img src="../memoria_final/figuras/fig_pipeline_implementado.png" alt="Pipeline">
+    </div>
+    <div class="card">
+      <h2>3. Datos</h2>
+      <table>
+        <tr><th>Conjunto</th><th class="n">Imágenes</th><th>Uso</th></tr>
+        <tr><td>FIVES</td><td class="n">800</td><td>Vasos: 510 / 90 / 200 test</td></tr>
+        <tr><td>LES-AV (SMDG)</td><td class="n">22</td><td>Arteria/vena</td></tr>
+        <tr><td>SMDG (disco)</td><td class="n">3103</td><td>Disco óptico (466 test)</td></tr>
+        <tr><td>EyePACS</td><td class="n">1500</td><td>300 por grado, 1 ojo/paciente</td></tr>
+      </table>
+      <p class="note">Particiones por paciente en EyePACS (la versión previa mezclaba 8097 pacientes). Todo se elige en validación; el test se usa una sola vez.</p>
+    </div>
+    <div class="card">
+      <h2>4. Vasos: U-Net frente a Frangi<small>Test de FIVES, n = 200</small></h2>
+      <table>
+        <tr><th>Métrica</th><th class="n">U-Net</th><th class="n">Frangi</th></tr>
+        <tr><td>Dice</td><td class="n win">0,892</td><td class="n">0,439</td></tr>
+        <tr><td>clDice (conectividad)</td><td class="n win">0,900</td><td class="n">0,405</td></tr>
+        <tr><td>Sensibilidad</td><td class="n win">0,880</td><td class="n">0,410</td></tr>
+      </table>
+      <div class="callout"><b>La U-Net gana en las 200 imágenes</b> (Wilcoxon p &lt; 10⁻¹⁰), con la mayor ventaja en RD y glaucoma.</div>
+      <img style="margin-top:12px" src="../memoria_final/figuras/fig_e1_boxplot.png" alt="Dice por enfermedad">
+    </div>
+  </div>
+
+  <!-- Columna 2 -->
+  <div class="col">
+    <div class="card">
+      <h2>5. Arteria / vena<small>U-Net de 3 clases (transfer learning) + coherencia por grafo</small></h2>
+      <div class="kpis">
+        <div class="kpi"><b>0,898</b><span>exactitud A/V<br>(LES-AV, n = 4)</span></div>
+        <div class="kpi"><b>−74,5 %</b><span>cambios de clase<br>espurios (FIVES)</span></div>
+        <div class="kpi"><b>40/40</b><span>imágenes mejoran<br>p = 1,8·10⁻¹²</span></div>
+      </div>
+      <p>Posproceso propio: esqueleto → grafo de segmentos → regularización con la laplaciana, (W + λL)x = Ws. Impone que un vaso no cambia de tipo a lo largo de su recorrido.</p>
+      <img style="margin-top:12px" src="../memoria_final/figuras/av_test_lesav17.png" alt="Arteria/vena LES-AV">
+      <img style="margin-top:10px" src="../memoria_final/figuras/fig_av_saltos.png" alt="Saltos de clase">
+    </div>
+    <div class="card">
+      <h2>6. Disco óptico<small>U-Net + respaldo clásico · test de SMDG, n = 466</small></h2>
+      <div class="kpis">
+        <div class="kpi"><b>0,957</b><span>Dice mediano</span></div>
+        <div class="kpi"><b>3,7 %</b><span>error del centro<br>(respecto al radio)</span></div>
+        <div class="kpi"><b>99,4 %</b><span>discos con error<br>&lt; medio radio</span></div>
+      </div>
+      <p>Localiza la zona B de Knudtson (1–1,5 diámetros de disco), donde se miden CRAE, CRVE y AVR. Método clásico solo: Dice 0,849.</p>
+      <img style="margin-top:12px" src="../memoria_final/figuras/fig_disco_fuentes.png" alt="Disco por fuente">
+    </div>
+  </div>
+
+  <!-- Columna 3 -->
+  <div class="col">
+    <div class="card">
+      <h2>7. Biomarcadores por grado de RD<small>EyePACS · 1500 pacientes · Kruskal-Wallis con corrección de Holm</small></h2>
+      <img src="../memoria_final/figuras/fig_e6_boxplots.png" alt="Biomarcadores por grado">
+      <ul style="margin-top:10px">
+        <li><b>13 de 14 biomarcadores</b> cambian con el grado.</li>
+        <li>Efecto grande en <b>dimensión fractal</b> (ε² = 0,24), n.º de segmentos y densidad (0,21): la caída se concentra en la RD proliferativa.</li>
+        <li><b>El AVR no cambia</b> (p = 0,33).</li>
+      </ul>
+      <div class="warn"><b>Control de calidad:</b> la nitidez empeora con el grado, pero al descontarla la asociación se mantiene (dimensión fractal ρ = −0,43 → −0,36).</div>
+    </div>
+    <div class="card">
+      <h2>8. Clasificador solo con biomarcadores<small>Validación cruzada de 5 particiones · IC 95 % por bootstrap</small></h2>
+      <div class="kpis" style="grid-template-columns: 1fr 1fr">
+        <div class="kpi"><b>0,71</b><span>AUC RD referible (grado ≥ 2)<br>[0,68–0,74]</span></div>
+        <div class="kpi"><b>0,40</b><span>kappa cuadrático, 5 grados<br>[0,36–0,44]</span></div>
+      </div>
+      <img src="../memoria_final/figuras/fig_e9_importancia.png" alt="Importancia por permutación">
+    </div>
+    <div class="card dark">
+      <h2>9. Conclusiones</h2>
+      <ul>
+        <li>Pipeline reproducible que combina deep learning y procesado clásico (grafo, laplaciana).</li>
+        <li>La U-Net duplica el Dice de Frangi y conserva la conectividad que necesitan los biomarcadores.</li>
+        <li>La complejidad del árbol vascular (dimensión fractal, densidad) disminuye con la gravedad de la RD; el AVR no.</li>
+        <li>Los biomarcadores predicen la RD referible mejor que el azar (AUC 0,71), con información limitada frente a las lesiones.</li>
+        <li><b>Pendiente:</b> validar los biomarcadores frente a anotación manual (ICC), CNN + Grad-CAM y AutoMorph.</li>
+      </ul>
+    </div>
+  </div>
+</main>
+<footer>Prototipo académico de investigación, no apto para diagnóstico. Código: repositorio AnalisisOculomica · Kaggle (GPU T4) · Datos: FIVES, LES-AV y SMDG, EyePACS (Diabetic Retinopathy, resized).</footer>
+</body>
+</html>

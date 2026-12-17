@@ -1,0 +1,24 @@
+% ==============================================================================
+% e2_18_conclusiones.tex
+% ==============================================================================
+\section{Conclusiones y trabajo futuro}
+\label{sec:e2_conclusiones}
+% ==============================================================================
+
+\subsection{Conclusiones}
+
+\begin{enumerate}
+    \item Se ha construido e integrado un sistema modular y reproducible (\code{src/pipeline.py}) que extrae 14 biomarcadores vasculares a partir de una retinografía mediante una única interfaz, garantizando la misma escala espacial (FOV normalizado a 1024\,px) para todos los métodos.
+    \item La U-Net estándar cumple los objetivos de segmentación vascular (Dice de test $0{,}892$, clDice $0{,}900$) y supera de forma estadísticamente significativa ($p < 10^{-10}$) al filtro multiescala de Frangi ($0{,}439$) en las 200 imágenes de test y en las cuatro patologías de FIVES.
+    \item La separación entre arterias y venas mediante una U-Net propia de tres clases alcanza una exactitud del $89{,}8\,\%$ en LES-AV, y el posproceso de coherencia basado en esqueletización y laplaciana de grafo reduce un $74{,}5\,\%$ los cambios de clase espurios en FIVES sin degradar la exactitud.
+    \item La U-Net de localización del disco óptico entrenada sobre SMDG alcanza un Dice mediano de $0{,}957$ y un error relativo de centro de tan solo el $3{,}7\,\%$ del radio ($99{,}4\,\%$ de los discos localizados con error $< 0{,}5r$), asegurando el posicionamiento fiable de la zona B de Knudtson.
+    \item Aplicado a 1500 pacientes de EyePACS (un ojo por paciente, 300 por grado), 13 de los 14 biomarcadores cambian con el grado de RD tras la corrección de Holm. El efecto es grande en dimensión fractal ($\varepsilon^2 = 0{,}24$), número de segmentos y densidad vascular, se concentra en la RD proliferativa y se mantiene al descontar la calidad de imagen; el AVR no cambia. Esto apoya $H_3$. Solo con biomarcadores se predice la RD referible con un AUC de $0{,}71$ [$0{,}68$--$0{,}74$], lo que apoya $H_4$ en su parte de biomarcadores.
+\end{enumerate}
+
+\subsection{Líneas de continuación}
+
+\begin{enumerate}
+    \item \textbf{Validación de biomarcadores (E4):} ICC(2,1) y Bland-Altman entre máscaras manuales y predichas en el test de FIVES, para confirmar qué biomarcadores son fiables; es el paso pendiente más importante.
+    \item \textbf{Clasificador completo e interpretabilidad:} CNN sobre la imagen, su combinación con los biomarcadores y Grad-CAM (E8 y E9), y comparación con AutoMorph en EyePACS (E7).
+    \item \textbf{Generalización externa y despliegue:} evaluar la capacidad \textit{zero-shot} sobre DRIVE y CHASE\_DB1 y desplegar la aplicación web interactiva en Streamlit.
+\end{enumerate}
