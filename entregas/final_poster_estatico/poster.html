@@ -57,7 +57,7 @@
     </div>
     <div class="card">
       <h2>2. Sistema implementado<small>src/pipeline.py · misma escala (FOV a 1024 px) para todos los métodos</small></h2>
-      <img src="../memoria_final/figuras/fig_pipeline_implementado.png" alt="Pipeline">
+      <img src="../final_memoria/figuras/fig_pipeline_implementado.png" alt="Pipeline">
     </div>
     <div class="card">
       <h2>3. Datos</h2>
@@ -79,7 +79,7 @@
         <tr><td>Sensibilidad</td><td class="n win">0,880</td><td class="n">0,410</td></tr>
       </table>
       <div class="callout"><b>La U-Net gana en las 200 imágenes</b> (Wilcoxon p &lt; 10⁻¹⁰), con la mayor ventaja en RD y glaucoma.</div>
-      <img style="margin-top:12px" src="../memoria_final/figuras/fig_e1_boxplot.png" alt="Dice por enfermedad">
+      <img style="margin-top:12px" src="../final_memoria/figuras/fig_e1_boxplot.png" alt="Dice por enfermedad">
     </div>
   </div>
 
@@ -93,8 +93,8 @@
         <div class="kpi"><b>40/40</b><span>imágenes mejoran<br>p = 1,8·10⁻¹²</span></div>
       </div>
       <p>Posproceso propio: esqueleto → grafo de segmentos → regularización con la laplaciana, (W + λL)x = Ws. Impone que un vaso no cambia de tipo a lo largo de su recorrido.</p>
-      <img style="margin-top:12px" src="../memoria_final/figuras/av_test_lesav17.png" alt="Arteria/vena LES-AV">
-      <img style="margin-top:10px" src="../memoria_final/figuras/fig_av_saltos.png" alt="Saltos de clase">
+      <img style="margin-top:12px" src="../final_memoria/figuras/av_test_lesav17.png" alt="Arteria/vena LES-AV">
+      <img style="margin-top:10px" src="../final_memoria/figuras/fig_av_saltos.png" alt="Saltos de clase">
     </div>
     <div class="card">
       <h2>6. Disco óptico<small>U-Net + respaldo clásico · test de SMDG, n = 466</small></h2>
@@ -123,7 +123,7 @@
   <div class="col">
     <div class="card">
       <h2>8. Biomarcadores por grado de RD<small>EyePACS · 1500 pacientes · Kruskal-Wallis con corrección de Holm</small></h2>
-      <img src="../memoria_final/figuras/fig_e6_boxplots.png" alt="Biomarcadores por grado">
+      <img src="../final_memoria/figuras/fig_e6_boxplots.png" alt="Biomarcadores por grado">
       <ul style="margin-top:10px">
         <li><b>13 de 14 biomarcadores</b> cambian con el grado.</li>
         <li>Efecto grande en <b>dimensión fractal</b> (ε² = 0,24), n.º de segmentos y densidad (0,21): la caída se concentra en la RD proliferativa.</li>
@@ -140,7 +140,7 @@
         <tr><td>CNN + biomarcadores</td><td class="n">0,93 [0,92–0,94]</td></tr>
       </table>
       <p class="note" style="margin-bottom:8px">Kappa cuadrático (5 grados): CNN 0,77; biomarcadores 0,40. Grad-CAM: la CNN mira sobre todo lesiones; los biomarcadores aportan interpretabilidad, no precisión.</p>
-      <img src="../memoria_final/figuras/fig_e9_importancia.png" alt="Importancia por permutación">
+      <img src="../final_memoria/figuras/fig_e9_importancia.png" alt="Importancia por permutación">
     </div>
     <div class="card dark">
       <h2>10. Conclusiones</h2>
